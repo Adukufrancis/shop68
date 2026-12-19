@@ -320,3 +320,5 @@ html:has(.welcome-pg) { background: #f4f1ea; }
 .m-ic { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #eef1f6; color: var(--indigo); font-weight: 900; font-size: 1.4rem; } .m-ic.bad { background: #fdecea; color: #b42318; }
 .m-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .m-acts .btn { justify-content: center; padding: 11px 16px; }
 @keyframes m-fade { from { opacity: 0; } } @keyframes m-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+/* Touch targets: small buttons stay at least 36px tall on phones. */
+@media (pointer: coarse) { .btn.sm, .dsize button { min-height: 36px; } }

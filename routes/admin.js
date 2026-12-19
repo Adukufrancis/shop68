@@ -16,7 +16,8 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
   app.get('/admin', mustOwn, h(async (req, res) => {
     const b = req.biz, today = L.lagos(now()).date, since = L.at(L.addDays(today, -29), 0);
     const table = b.mode === 'bookings' ? 'bookings' : 'orders', amount = b.mode === 'bookings' ? 'price_kobo' : 'total_kobo';
-    const counted = b.mode === 'bookings' ? "(status = 'done' OR payment = 'paid')" : "(status = 'done' OR payment = 'paid')";
+    // A sale counts once it is done or paid, and not if it was cancelled.
+    const counted = "(status <> 'cancelled' AND (status = 'done' OR payment = 'paid'))";
     const [tot, daily, cust, recent, newOnes, claimed, items, services] = await Promise.all([
       db.one(`SELECT COALESCE(SUM(${amount}) FILTER (WHERE ${counted}), 0)::int AS sales, COUNT(*) FILTER (WHERE status IN ('new','confirmed','done'))::int AS count, COUNT(*) FILTER (WHERE ${counted})::int AS paid FROM ${table} WHERE business_id = $1 AND created_at >= $2`, [b.id, since]),
       db.q(`SELECT to_char(created_at AT TIME ZONE 'Africa/Lagos', 'YYYY-MM-DD') AS d, SUM(${amount})::int AS k FROM ${table} WHERE business_id = $1 AND created_at >= $2 AND ${counted} GROUP BY 1`, [b.id, L.at(L.addDays(today, -13), 0)]),
@@ -177,6 +178,7 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
   app.post('/admin/photo', mustOwn, express.raw({ type: 'image/*', limit: '2mb' }), h(async (req, res) => {
     const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), mime = L.imageType(buf), q = req.query, b = req.biz;
     if (!mime) return res.status(400).json({ error: 'Send a JPEG, PNG or WebP photo.' });
+    if ((q.item && !/^\d{1,9}$/.test(q.item)) || (q.service && !/^\d{1,9}$/.test(q.service))) return res.status(404).json({ error: 'Not found.' });
     const target = q.item ? await db.one('SELECT id, photos FROM items WHERE id = $1 AND business_id = $2', [q.item, b.id])
       : q.service ? await db.one('SELECT id, photo_id FROM services WHERE id = $1 AND business_id = $2', [q.service, b.id]) : null;
     if ((q.item || q.service) && !target) return res.status(404).json({ error: 'Not found.' });

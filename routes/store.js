@@ -23,21 +23,55 @@ export function salesRules(db, { onNew = () => {} } = {}) {
     for (const o of await db.q("SELECT id, business_id FROM orders WHERE status = 'awaiting_payment' AND created_at < $1", [cutoff])) await cancelOrder(o.business_id, o.id);
     await db.q("UPDATE bookings SET status = 'cancelled' WHERE status = 'awaiting_payment' AND created_at < $1", [cutoff]);
   }
-  /** Mark paid after Paystack confirms. Safe to call twice (callback and webhook). */
-  // The owner hears about an online sale once, when it changes from waiting to new.
+  /** Mark paid after Paystack confirms. Safe to call twice (callback and webhook).
+   * The owner hears about an online sale once, when it changes from waiting to new.
+   * A payment that arrives after the 30-minute hold ran out still counts: the order comes back as new and paid,
+   * its stock is taken again (down to zero at most) and the owner is told, so a paid order is never lost. */
   async function markPaid(ref) {
-    const o = await db.one(`WITH old AS (SELECT id, status FROM orders WHERE pay_ref = $1 AND status <> 'cancelled' FOR UPDATE)
-      UPDATE orders x SET payment = 'paid', status = CASE WHEN x.status = 'awaiting_payment' THEN 'new' ELSE x.status END FROM old WHERE x.id = old.id RETURNING x.id, old.status AS was`, [ref]);
-    if (o) { if (o.was === 'awaiting_payment') onNew('orders', o.id); return true; }
-    const b = await db.one(`WITH old AS (SELECT id, status FROM bookings WHERE pay_ref = $1 AND status <> 'cancelled' FOR UPDATE)
-      UPDATE bookings x SET payment = CASE WHEN x.deposit_kobo < x.price_kobo THEN 'deposit_paid' ELSE 'paid' END, status = CASE WHEN x.status = 'awaiting_payment' THEN 'new' ELSE x.status END FROM old WHERE x.id = old.id RETURNING x.id, old.status AS was`, [ref]);
-    if (b && b.was === 'awaiting_payment') onNew('bookings', b.id);
-    return Boolean(b);
+    const o = await db.tx(async (t) => {
+      const x = await t.one('SELECT * FROM orders WHERE pay_ref = $1 FOR UPDATE', [ref]);
+      if (!x) return null;
+      if (x.payment === 'paid') return { id: x.id, tell: false };
+      if (x.status === 'cancelled') {
+        if (x.stock_back) for (const i of x.items) await t.q('UPDATE items SET stock = GREATEST(stock - $2, 0) WHERE id = $1 AND stock IS NOT NULL', [i.item_id, i.qty]);
+        await t.q("UPDATE orders SET payment = 'paid', status = 'new', stock_back = false WHERE id = $1", [x.id]);
+        return { id: x.id, tell: true };
+      }
+      await t.q("UPDATE orders SET payment = 'paid', status = CASE WHEN status = 'awaiting_payment' THEN 'new' ELSE status END WHERE id = $1", [x.id]);
+      return { id: x.id, tell: x.status === 'awaiting_payment' };
+    });
+    if (o) { if (o.tell) onNew('orders', o.id); return true; }
+    const k = await db.tx(async (t) => {
+      const x = await t.one('SELECT * FROM bookings WHERE pay_ref = $1 FOR UPDATE', [ref]);
+      if (!x) return null;
+      if (x.payment !== 'unpaid') return { id: x.id, tell: false };
+      await t.q("UPDATE bookings SET payment = CASE WHEN deposit_kobo < price_kobo THEN 'deposit_paid' ELSE 'paid' END, status = CASE WHEN status IN ('awaiting_payment', 'cancelled') THEN 'new' ELSE status END WHERE id = $1", [x.id]);
+      return { id: x.id, tell: x.status === 'awaiting_payment' || x.status === 'cancelled' };
+    });
+    if (k?.tell) onNew('bookings', k.id);
+    return Boolean(k);
   }
   return { cancelOrder, sweep, markPaid, onNew };
 }
 
 export function mountStore(app, { db, h, secret, now, host, pay, sales, limit }) {
+  // Each checkout and booking page carries a one-time token ("once"). A second submit with the same token,
+  // from a double tap or a network retry, gets the first order instead of making another.
+  const seen = new Map();
+  async function onlyOnce(key, make) {
+    if (!key) return { row: await make() };
+    for (const [k, v] of seen) if (Date.now() - v.at > 10 * 60000) seen.delete(k);
+    const had = seen.get(key);
+    if (had) return { row: await had.p.catch(() => null), again: true };
+    const p = make();
+    seen.set(key, { at: Date.now(), p });
+    try {
+      const row = await p;
+      if (!row || row.error || row.taken) seen.delete(key);   // nothing was made: the customer may try again
+      return { row };
+    } catch (e) { seen.delete(key); throw e; }
+  }
+  const onceKey = (b, v) => (/^[A-Za-z0-9_-]{16,64}$/.test(String(v.once || '')) ? `${b.id}:${v.once}` : '');
   const loadBiz = h(async (req, res, next) => {
     const slug = String(req.params.slug).toLowerCase();
     req.biz = L.slugOk(slug) ? await db.one('SELECT * FROM businesses WHERE slug = $1', [slug]) : null;
@@ -126,7 +160,7 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
     }
     const code = L.newCode();
     // Prices and stock come from the database, inside one transaction, never from the browser.
-    const made = await db.tx(async (t) => {
+    const { row: made, again } = await onlyOnce(onceKey(b, v), () => db.tx(async (t) => {
       const rows = await t.q('SELECT * FROM items WHERE business_id = $1 AND id = ANY($2) AND available ORDER BY id FOR UPDATE', [b.id, [...want.keys()]]);
       if (rows.length !== want.size) return { error: 'Something in your cart is no longer on sale. Check your cart and try again.' };
       const short = rows.find((r) => r.stock != null && r.stock < want.get(r.id));
@@ -137,8 +171,10 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
       return t.one(`INSERT INTO orders (business_id, items, subtotal_kobo, delivery_kobo, total_kobo, area_name, address, deliver_on, customer_name, customer_phone, customer_email, note, code, status, pay_method)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
       [b.id, JSON.stringify(lines), sub, fee, sub + fee, area?.name || '', area ? L.clip(v.address, 160) : '', day, name, ph, L.emailOk(v.email) ? v.email.trim() : '', L.clip(v.note, 200), code, method === 'online' ? 'awaiting_payment' : 'new', method]);
-    });
+    }));
+    if (!made) return fail('Something went wrong. Please try again.');
     if (made.error) return fail(made.error);
+    if (again) return res.redirect(303, `/${b.slug}/o/${made.code}`);
     if (made.status === 'new') sales.onNew('orders', made.id);
     if (method === 'online' && await startPayment(req, res, b, { table: 'orders', row: made, amount: made.total_kobo })) return;
     res.redirect(303, `/${b.slug}/o/${made.code}${method === 'online' ? '?err=pay' : ''}`);
@@ -232,7 +268,7 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
     if (day < today || day > L.addDays(today, 13)) return fail('Choose a day in the next two weeks.');
     const code = L.newCode();
     // Lock the business row so two customers cannot take the last place at the same moment.
-    const made = await db.tx(async (t) => {
+    const { row: made, again } = await onlyOnce(onceKey(b, v), () => db.tx(async (t) => {
       const biz = await t.one('SELECT * FROM businesses WHERE id = $1 FOR UPDATE', [b.id]);
       const service = await t.one('SELECT * FROM services WHERE id = $1 AND business_id = $2 AND active', [v.s, b.id]);
       if (!service) return null;
@@ -241,9 +277,10 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
       return t.one(`INSERT INTO bookings (business_id, service_id, service_name, price_kobo, deposit_kobo, starts_at, ends_at, customer_name, customer_phone, customer_email, note, code, status)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
       [b.id, service.id, service.name, service.price_kobo, deposit, L.at(day, start), L.at(day, start + service.minutes), name, ph, L.emailOk(v.email) ? v.email.trim() : '', L.clip(v.note, 200), code, deposit ? 'awaiting_payment' : 'new']);
-    });
+    }));
     if (!made) return res.redirect(`/${b.slug}`);
     if (made.taken) return fail('Someone just took that time. Please choose another.');
+    if (again) return res.redirect(303, `/${b.slug}/b/${made.code}`);
     if (made.status === 'new') sales.onNew('bookings', made.id);
     if (made.deposit_kobo && await startPayment(req, res, b, { table: 'bookings', row: made, amount: made.deposit_kobo })) return;
     res.redirect(303, `/${b.slug}/b/${made.code}${made.deposit_kobo ? '?err=pay' : ''}`);

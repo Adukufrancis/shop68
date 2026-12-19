@@ -95,7 +95,8 @@ export function readSession(token, secret) {
   return Number(exp) > Date.now() ? id : null;
 }
 export function cookies(req) {
-  return Object.fromEntries(String(req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter((p) => p[0]).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
+  const dec = (x) => { try { return decodeURIComponent(x); } catch { return x; } };   // a malformed cookie is ignored, not a crash
+  return Object.fromEntries(String(req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter((p) => p[0]).map(([k, ...v]) => [k, dec(v.join('='))]));
 }
 
 // ---------- a small per-address limiter (one server; resets on restart) ----------

@@ -75,6 +75,9 @@ export function mountWelcome(app, { db, h, mustOwn, host }) {
     }
 
     if (step === 'first') {
+      // The guide adds the first one only; more are added from the catalogue, where the plan limit applies.
+      const has = await db.one(`SELECT 1 FROM ${b.mode === 'bookings' ? 'services' : 'items'} WHERE business_id = $1 LIMIT 1`, [b.id]);
+      if (has) return go(res, 5);
       const name = L.clip(v.name, 80), price = L.toKobo(v.price), description = L.clip(v.description, 600);
       if (!name || price == null) return fail(res, 5, 'Give it a name and a price in naira, like 15,000.');
       if (b.mode === 'bookings') {

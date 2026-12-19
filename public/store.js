@@ -156,3 +156,12 @@ if (matchMedia('(pointer: fine)').matches && !matchMedia('(prefers-reduced-motio
     el.addEventListener('pointerleave', () => { el.style.transform = ''; });
   });
 }
+
+// Checkout and booking: one tap places one order. The button waits while the page sends it.
+document.querySelectorAll('[data-checkout-form], [data-once-form]').forEach((f) => f.addEventListener('submit', () => {
+  const btn = f.querySelector('button[type=submit], button:not([type])');
+  if (!btn) return;
+  setTimeout(() => { btn.disabled = true; btn.dataset.was = btn.textContent; btn.textContent = 'Sending…'; }, 0);
+  // If the page is shown again from the back button, the button works again.
+  addEventListener('pageshow', () => { btn.disabled = false; if (btn.dataset.was) btn.textContent = btn.dataset.was; }, { once: true });
+}));

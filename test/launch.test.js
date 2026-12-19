@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { createApp } from '../server.js';
 import { makeDb } from '../db.js';
+import { seal } from '../lib.js';
 import { FREE_LIMIT, proPriceKobo, businessPriceKobo } from '../plans.js';
 
 // Its own database, so it can run beside the other test files.
 const URL_ = process.env.TEST_DATABASE_URL3 || 'postgres://shop:shop@127.0.0.1:5432/shop68_test3';
 const NOW = new Date('2026-12-21T09:00:00Z');
 const PLATFORM_SK = 'sk_test_' + 'p'.repeat(32);
-let db, server, base;
+let db, server, base, app_;
 const mails = [], started = [], paidRefs = new Map();
 
 const fakeFetch = async (url, opts = {}) => {
@@ -30,7 +31,7 @@ before(async () => {
   Object.assign(process.env, { PAYSTACK_SECRET_KEY: PLATFORM_SK, HQ_PHONES: '0809 999 0000', PUBLIC_URL: 'https://shop68.test' });
   db = makeDb(URL_);
   await db.pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
-  const app = await createApp({ db, secret: 'test-secret-0123456789', now: () => NOW, fetchImpl: fakeFetch, sweepEvery: 0, send: async (m) => { mails.push(m); return true; } });
+  const app = app_ = await createApp({ db, secret: 'test-secret-0123456789', now: () => NOW, fetchImpl: fakeFetch, sweepEvery: 0, send: async (m) => { mails.push(m); return true; } });
   server = app.listen(0); base = `http://127.0.0.1:${server.address().port}`;
 });
 after(async () => { server.close(); await db.close(); });
@@ -384,4 +385,150 @@ test('demo stores match the home page: Gwarinpa ₦3,000, salon open till 7pm wi
   const { ensureDemos } = await import('../demo.js');
   await ensureDemos(db);
   assert.equal((await db.one("SELECT name FROM businesses WHERE slug = 'demokitchen'")).name, 'Mama T Kitchen');
+});
+
+// ---------------------------------------------------------------- audit: reliability and isolation
+const ip = () => ({ 'x-forwarded-for': `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` });
+const onceFrom = (html) => (html.match(/name="once" value="([^"]+)"/) || [])[1];
+
+test('one order per checkout page: a double tap or retry makes one order, a fresh page makes a new one', async () => {
+  await signup('08039120000', 'oncestore');
+  const it = await db.one("INSERT INTO items (business_id, name, price_kobo, stock) SELECT id, 'Ankara bag', 100000, 5 FROM businesses WHERE slug = 'oncestore' RETURNING id");
+  const c = browser();
+  const once = onceFrom((await c.get('/oncestore/checkout')).text);
+  assert.ok(once, 'the checkout page carries a one-time token');
+  const form = { cart: JSON.stringify([{ id: it.id, qty: 1 }]), name: 'Kola', phone: '08030001111', pay: 'delivery', once };
+  const [r1, r2] = await Promise.all([c.post('/oncestore/checkout', form, ip()), c.post('/oncestore/checkout', form, ip())]);
+  assert.equal(r1.status, 303); assert.equal(r2.status, 303);
+  assert.equal(r1.location, r2.location, 'both taps land on the same order');
+  const r3 = await c.post('/oncestore/checkout', form, ip());
+  assert.equal(r3.location, r1.location, 'a later retry too');
+  const n = await db.one("SELECT COUNT(*)::int AS n FROM orders o JOIN businesses b ON b.id = o.business_id WHERE b.slug = 'oncestore'");
+  assert.equal(n.n, 1);
+  assert.equal((await db.one('SELECT stock FROM items WHERE id = $1', [it.id])).stock, 4, 'stock taken once');
+  // A new visit to checkout is a new order.
+  const fresh = onceFrom((await c.get('/oncestore/checkout')).text);
+  assert.notEqual(fresh, once);
+  await c.post('/oncestore/checkout', { ...form, once: fresh }, ip());
+  assert.equal((await db.one("SELECT COUNT(*)::int AS n FROM orders o JOIN businesses b ON b.id = o.business_id WHERE b.slug = 'oncestore'")).n, 2);
+  // A failed submit (sold out) does not burn the token: the customer can fix the cart and send again.
+  await db.q('UPDATE items SET stock = 0 WHERE id = $1', [it.id]);
+  const t2 = onceFrom((await c.get('/oncestore/checkout')).text);
+  let r = await c.post('/oncestore/checkout', { ...form, once: t2 }, ip());
+  assert.equal(r.status, 400); assert.match(r.text, /sold out/);
+  await db.q('UPDATE items SET stock = 3 WHERE id = $1', [it.id]);
+  r = await c.post('/oncestore/checkout', { ...form, once: t2 }, ip());
+  assert.equal(r.status, 303);
+});
+
+test('one booking per booking page, even with two taps at once', async () => {
+  await signup('08039120001', 'oncesalon', { mode: 'bookings' });
+  await db.q("UPDATE businesses SET mode = 'bookings', capacity = 3 WHERE slug = 'oncesalon'");
+  const s = await db.one("INSERT INTO services (business_id, name, price_kobo, minutes) SELECT id, 'Cornrows', 600000, 60 FROM businesses WHERE slug = 'oncesalon' RETURNING id");
+  const c = browser();
+  const once = onceFrom((await c.get(`/oncesalon/book?s=${s.id}&d=2026-12-22`)).text);
+  const form = { s: String(s.id), d: '2026-12-22', t: '600', name: 'Amaka', phone: '08030002222', once };
+  const [a, b] = await Promise.all([c.post('/oncesalon/book', form, ip()), c.post('/oncesalon/book', form, ip())]);
+  assert.equal(a.location, b.location);
+  assert.equal((await db.one("SELECT COUNT(*)::int AS n FROM bookings k JOIN businesses b ON b.id = k.business_id WHERE b.slug = 'oncesalon'")).n, 1);
+});
+
+test('a Paystack payment that arrives after the 30-minute hold is not lost', async () => {
+  const SK2 = 'sk_test_' + 'z'.repeat(32);
+  await signup('08039120002', 'latepay');
+  await db.q("UPDATE businesses SET plan = 'pro', plan_until = $2, pay_online = true, paystack_public = $3, paystack_secret_enc = $4 WHERE slug = $1",
+    ['latepay', new Date(+NOW + 30 * 86400000), 'pk_test_' + 'z'.repeat(32), seal(SK2, 'test-secret-0123456789')]);
+  const it = await db.one("INSERT INTO items (business_id, name, price_kobo, stock) SELECT id, 'Aso oke', 2000000, 1 FROM businesses WHERE slug = 'latepay' RETURNING id");
+  const before = mails.length;
+  let r = await browser().post('/latepay/checkout', { cart: JSON.stringify([{ id: it.id, qty: 1 }]), name: 'Halima', phone: '08030003333', pay: 'online' }, ip());
+  assert.match(r.location, /checkout\.paystack\.com/);
+  const ref = started.at(-1).reference;
+  assert.equal(started.at(-1).auth, `Bearer ${SK2}`, 'the store’s own Paystack key');
+  // The customer takes too long: the hold is released and the stock goes back.
+  await db.q("UPDATE orders SET created_at = now() - interval '40 minutes' WHERE pay_ref = $1", [ref]);
+  await app_.locals.sales.sweep();
+  assert.equal((await db.one('SELECT status FROM orders WHERE pay_ref = $1', [ref])).status, 'cancelled');
+  assert.equal((await db.one('SELECT stock FROM items WHERE id = $1', [it.id])).stock, 1);
+  // Then Paystack confirms the payment. The order comes back as new and paid, and the owner is told once.
+  paidRefs.set(ref, 2000000);
+  await browser().get(`/latepay/paid?reference=${ref}`);
+  assert.deepEqual(await db.one('SELECT status, payment, stock_back FROM orders WHERE pay_ref = $1', [ref]), { status: 'new', payment: 'paid', stock_back: false });
+  assert.equal((await db.one('SELECT stock FROM items WHERE id = $1', [it.id])).stock, 0);
+  await wait();
+  assert.equal(mails.slice(before).filter((m) => /New order/.test(m.subject)).length, 1);
+  // Paystack's webhook for the same payment changes nothing and sends nothing more.
+  const raw = JSON.stringify({ event: 'charge.success', data: { reference: ref, amount: 2000000, currency: 'NGN' } });
+  await fetch(base + '/hooks/paystack/latepay', { method: 'POST', headers: { 'x-paystack-signature': crypto.createHmac('sha512', SK2).update(raw).digest('hex') }, body: raw });
+  await wait();
+  assert.equal(mails.slice(before).filter((m) => /New order/.test(m.subject)).length, 1);
+  // A customer saying "I've sent the transfer" never makes an order paid.
+  r = await browser().post(`/latepay/o/${(await db.one('SELECT code FROM orders WHERE pay_ref = $1', [ref])).code}/sent`, {});
+  assert.equal((await db.one('SELECT payment FROM orders WHERE pay_ref = $1', [ref])).payment, 'paid');
+});
+
+test('the set-up guide adds one first product only, so the free limit cannot be skipped', async () => {
+  const o = await signup('08039120003', 'guidecap');
+  for (let i = 0; i < 4; i++) await o.post('/admin/welcome/first', { name: `Item ${i}`, price: '1000' });
+  assert.equal((await db.one("SELECT COUNT(*)::int AS n FROM items i JOIN businesses b ON b.id = i.business_id WHERE b.slug = 'guidecap'")).n, 1);
+});
+
+test('odd links and cookies give a normal page, never a server error; owners cannot touch another store', async () => {
+  const a = await signup('08039120004', 'isoa'), b = await signup('08039120005', 'isob');
+  for (const p of ['/admin/sales/abc', '/admin/catalog/1abc', '/admin/assistant/c/x', '/p/zz', '/isoa/i/abc']) {
+    const r = await a.get(p);
+    assert.ok(r.status < 500, `${p} answered ${r.status}`);
+  }
+  for (const p of ['/admin/sales/abc/paid', '/admin/sales/abc/status', '/admin/bookings/x/status', '/admin/areas/x', '/admin/catalog/1/photo/x/remove']) {
+    const r = await a.post(p, { status: 'done' });
+    assert.ok(r.status < 500, `${p} answered ${r.status}`);
+  }
+  const bad = await fetch(base + '/', { headers: { cookie: 's68=%E0%A4%A; other=1' } });
+  assert.equal(bad.status, 200, 'a broken cookie is ignored');
+  // Owner B tries to change owner A's product, order and photos by guessing ids.
+  const it = await db.one("INSERT INTO items (business_id, name, price_kobo, stock) SELECT id, 'Mine', 500000, 2 FROM businesses WHERE slug = 'isoa' RETURNING id");
+  const ord = await db.one(`INSERT INTO orders (business_id, items, subtotal_kobo, delivery_kobo, total_kobo, customer_name, customer_phone, code, status, pay_method)
+    SELECT id, '[]', 500000, 0, 500000, 'Tolu', '2348030004444', 'ISOA01', 'new', 'transfer' FROM businesses WHERE slug = 'isoa' RETURNING id`);
+  await b.post(`/admin/catalog/${it.id}`, { name: 'Hacked', price: '1', available: 'on' });
+  await b.post(`/admin/catalog/${it.id}/delete`, {});
+  await b.post(`/admin/sales/${ord.id}/paid`, {});
+  await b.post(`/admin/sales/${ord.id}/status`, { status: 'cancelled' });
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4c70000000049454e44ae426082', 'hex');
+  const up = await fetch(`${base}/admin/photo?item=${it.id}`, { method: 'POST', headers: { cookie: b.cookie(), 'content-type': 'image/png' }, body: png });
+  assert.equal(up.status, 404);
+  assert.deepEqual(await db.one('SELECT name, price_kobo, photos FROM items WHERE id = $1', [it.id]), { name: 'Mine', price_kobo: 500000, photos: [] });
+  assert.deepEqual(await db.one('SELECT status, payment FROM orders WHERE id = $1', [ord.id]), { status: 'new', payment: 'unpaid' });
+  // And B's dashboard shows none of A's sales.
+  assert.doesNotMatch((await b.get('/admin/sales')).text, /Tolu/);
+  assert.doesNotMatch((await b.get('/admin/customers')).text, /Tolu/);
+});
+
+test('text typed by owners and customers is shown as text, never run as code', async () => {
+  const o = await signup('08039120006', 'xssshop');
+  const evil = '<script>alert(1)</script>"><img src=x onerror=alert(2)>';
+  await db.q('UPDATE businesses SET name = $2, tagline = $2, about = $2, address = $2 WHERE slug = $1', ['xssshop', evil]);
+  const it = await db.one("INSERT INTO items (business_id, name, description, category, price_kobo) SELECT id, $1, $1, 'Bags', 100000 FROM businesses WHERE slug = 'xssshop' RETURNING id", [evil]);
+  const c = browser();
+  await c.post('/xssshop/checkout', { cart: JSON.stringify([{ id: it.id, qty: 1 }]), name: evil.slice(0, 60), phone: '08030005555', pay: 'delivery', note: evil }, ip());
+  const pages = [await c.get('/xssshop'), await c.get(`/xssshop/i/${it.id}`), await c.get('/xssshop/checkout'), await o.get('/admin'), await o.get('/admin/sales'), await o.get('/admin/customers'), await o.get('/admin/catalog'), await o.get('/admin/settings')];
+  const ord = await db.one("SELECT o.id FROM orders o JOIN businesses b ON b.id = o.business_id WHERE b.slug = 'xssshop'");
+  pages.push(await o.get(`/admin/sales/${ord.id}`));
+  for (const p of pages) {
+    assert.doesNotMatch(p.text, /<script>alert\(1\)/, 'no raw script tag');
+    assert.doesNotMatch(p.text, /<img src=x onerror/, 'no raw img tag');
+  }
+});
+
+test('HQ: with HQ_EMAILS set, a team phone alone is not enough; the confirmed team email is needed too', async () => {
+  const o = await signup('08099990001', 'hqcheck', { email: 'boss@shop68.test' });
+  const phones = process.env.HQ_PHONES;
+  process.env.HQ_PHONES = '08099990001';
+  try {
+    assert.equal((await o.get('/hq')).status, 200, 'phone only (HQ_EMAILS not set)');
+    process.env.HQ_EMAILS = 'boss@shop68.test';
+    assert.equal((await o.get('/hq')).status, 404, 'email not confirmed yet');
+    await db.q("UPDATE owners SET email_verified = true WHERE phone = '2348099990001'");
+    assert.equal((await o.get('/hq')).status, 200);
+    await db.q("UPDATE owners SET email = 'someone@else.test' WHERE phone = '2348099990001'");
+    assert.equal((await o.get('/hq')).status, 404, 'a different email is refused');
+  } finally { delete process.env.HQ_EMAILS; process.env.HQ_PHONES = phones; }
 });

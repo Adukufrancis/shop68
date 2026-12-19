@@ -1,7 +1,10 @@
+import crypto from 'node:crypto';
 import { esc, naira, phoneShown, clock, dayLabel, hm, duration, lagos } from '../lib.js';
 import { page, flash, icon } from './layout.js';
 import { themeCss, palette } from '../themes.js';
 import { isBusiness } from '../plans.js';
+/** A one-time token for a checkout or booking form, so a double tap makes one order. */
+const onceToken = () => crypto.randomBytes(16).toString('base64url');
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -206,7 +209,7 @@ export function checkout({ biz, areas, methods, firstDay, error, v = {} }) {
     body: `${header(biz)}<main class="w checkout">
 <h1>Checkout</h1>${flash(error, 'err')}
 <noscript><p class="flash err">Your browser needs JavaScript turned on to use the cart.</p></noscript>
-<form method="post" action="/${biz.slug}/checkout" class="co-grid" data-checkout-form data-free="${biz.free_delivery_kobo || 0}">
+<form method="post" action="/${biz.slug}/checkout" class="co-grid" data-checkout-form data-free="${biz.free_delivery_kobo || 0}"><input type="hidden" name="once" value="${onceToken()}">
   <input type="hidden" name="cart" data-cart-field value="${esc(v.cart || '')}">
   <div class="co-main">
     <section><h2>Your details</h2><div class="fields">
@@ -244,7 +247,7 @@ export function bookPage({ biz, service, days, day, slots, depositKobo, methods,
   ${flash(error, 'err')}
   <h2>Choose a day</h2>
   <div class="days">${days.map((d) => `<a href="/${biz.slug}/book?s=${service.id}&d=${d.date}" class="${d.date === day ? 'on' : ''} ${d.open ? '' : 'shut'}" ${d.date === day ? 'aria-current="date"' : ''}><small>${dayLabel(d.date).split(',')[0]}</small><b>${new Date(d.date + 'T12:00:00Z').getUTCDate()}</b></a>`).join('')}</div>
-  <form method="post" action="/${biz.slug}/book" class="bk-form">
+  <form method="post" action="/${biz.slug}/book" class="bk-form" data-once-form><input type="hidden" name="once" value="${onceToken()}">
     <input type="hidden" name="s" value="${service.id}"><input type="hidden" name="d" value="${day}">
     <h2>Time on ${dayLabel(day)}</h2>
     ${slots.length ? `<div class="slots">${slots.map((m) => `<label><input type="radio" name="t" value="${m}" required ${String(v.t) === String(m) ? 'checked' : ''}><span>${clock(m)}</span></label>`).join('')}</div>

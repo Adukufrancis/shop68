@@ -23,6 +23,8 @@ services:
         generateValue: true
       - key: HQ_PHONES
         sync: false
+      - key: HQ_EMAILS
+        sync: false
       - key: SUPPORT_WHATSAPP
         sync: false
       - key: SUPPORT_EMAIL

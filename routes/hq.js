@@ -5,7 +5,11 @@ import { proPriceKobo } from '../plans.js';
 /** The Shop68 team's own page. Only phone numbers listed in HQ_PHONES (comma-separated) can open it. */
 export function mountHq(app, { db, h, now, host, makeLink }) {
   const team = () => String(process.env.HQ_PHONES || '').split(',').map((p) => L.phone(p)).filter(Boolean);
-  const mustHq = (req, res, next) => (req.owner && team().includes(req.owner.phone) ? next() : res.status(404).send('Not found'));
+  // Phone numbers are not proven at sign-up, so when HQ_EMAILS is set the team member must also have confirmed one of those emails.
+  const teamEmails = () => String(process.env.HQ_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const isTeam = (o) => Boolean(o) && team().includes(o.phone) && (!teamEmails().length || (o.email_verified && teamEmails().includes(String(o.email || '').toLowerCase())));
+  if (team().length && !teamEmails().length) console.warn('HQ: set HQ_EMAILS too, so only confirmed team emails can open /hq.');
+  const mustHq = (req, res, next) => (isTeam(req.owner) ? next() : res.status(404).send('Not found'));
   const back = (res, q, msg) => res.redirect(`/hq?${q ? `q=${encodeURIComponent(q)}&` : ''}msg=${encodeURIComponent(msg)}`);
 
   app.get('/hq', mustHq, h(async (req, res) => {

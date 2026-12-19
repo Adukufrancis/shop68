@@ -52,6 +52,7 @@ The tests wipe that test database each run, so never point them at the real one.
 | Key | What it does |
 |---|---|
 | `HQ_PHONES` | Phone numbers that can open `/hq`, the Shop68 team page (all stores, pause a store, give Pro, password reset links). Comma-separated. |
+| `HQ_EMAILS` | The team's emails, comma-separated. Set this: phone numbers aren't proven at sign-up, so with it `/hq` also needs one of these emails, confirmed. |
 | `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` | Shown on the footer, Terms, Privacy and "forgot password" pages. |
 | `LEGAL_NAME` | Your registered business name, used on the Terms page. |
 | `RESEND_API_KEY`, `MAIL_FROM` | Email through resend.com: new-order alerts and password codes. `MAIL_FROM` like `Shop68 <hello@shop68.ng>` once your domain is verified in Resend. Without a key, emails only go to the server log. |

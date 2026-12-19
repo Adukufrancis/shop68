@@ -41,6 +41,8 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   });
   app.use(/^(?!\/hooks\/|\/admin\/assistant\/try)/, express.urlencoded({ extended: false, limit: '64kb' }));
   const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+  // Record ids in links are whole numbers. Anything else is a page that doesn't exist (not a database error).
+  app.param(['id', 'pid'], (req, res, next, val) => (/^\d{1,9}$/.test(val) ? next() : res.status(404).send(Site.notFound())));
   const signInLimit = L.limiter(10, 15 * 60000), customerLimit = L.limiter(30, 60 * 60000);
   const host = (req) => process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
 
