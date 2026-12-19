@@ -1,0 +1,17 @@
+/* Page transitions between pages of the same site (browsers that support it; others just load normally). */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: vt-out .22s cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: vt-in .38s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-10px) scale(.995); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(18px); } }
+/* Things that stay put while the page changes: headers, the admin sidebar. */
+.top, .sh { view-transition-name: top-bar; }
+.side { view-transition-name: admin-side; }
+.bar { view-transition-name: admin-bar; }
+::view-transition-group(top-bar), ::view-transition-group(admin-side), ::view-transition-group(admin-bar) { animation-duration: .3s; }
+::view-transition-old(top-bar), ::view-transition-new(top-bar), ::view-transition-old(admin-side), ::view-transition-new(admin-side), ::view-transition-old(admin-bar), ::view-transition-new(admin-bar) { animation: none; mix-blend-mode: normal; }
+/* A product photo grows from the grid into the product page. */
+::view-transition-group(*.pic) { animation-duration: .45s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}

@@ -1,0 +1,58 @@
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Exploded view: phones start stacked, burst apart, then spread a little more as you scroll past.
+const phones = document.querySelector('[data-explode]');
+if (phones && !reduce) {
+  phones.classList.add('stacked');
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => phones.classList.remove('stacked'), 250)));
+  let ticking = false;
+  addEventListener('scroll', () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      const r = phones.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, -r.top / (r.height * 0.8)));
+      phones.style.setProperty('--spread', p.toFixed(3)); ticking = false;
+    });
+  }, { passive: true });
+}
+
+// Before / after slider: drag, tap or use the arrow keys.
+const ba = document.querySelector('[data-ba]');
+if (ba) {
+  const handle = ba.querySelector('.ba-handle');
+  const set = (pct) => { pct = Math.max(2, Math.min(98, pct)); ba.style.setProperty('--x', pct + '%'); handle.setAttribute('aria-valuenow', Math.round(pct)); };
+  const fromEvent = (e) => { const r = ba.getBoundingClientRect(); set(((e.clientX - r.left) / r.width) * 100); };
+  let drag = false;
+  ba.addEventListener('pointerdown', (e) => { drag = true; ba.classList.remove('hint'); ba.setPointerCapture(e.pointerId); fromEvent(e); });
+  ba.addEventListener('pointermove', (e) => drag && fromEvent(e));
+  ba.addEventListener('pointerup', () => { drag = false; });
+  handle.addEventListener('keydown', (e) => {
+    const now = parseFloat(ba.style.getPropertyValue('--x')) || 50;
+    if (e.key === 'ArrowLeft') { set(now - 5); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { set(now + 5); e.preventDefault(); }
+  });
+  // One gentle sweep the first time it comes into view, so people know it moves.
+  if (!reduce) new IntersectionObserver(([en], io) => {
+    if (!en.isIntersecting) return; io.disconnect();
+    ba.classList.add('hint'); set(18); setTimeout(() => set(78), 900); setTimeout(() => { set(50); setTimeout(() => ba.classList.remove('hint'), 900); }, 1800);
+  }, { threshold: 0.6 }).observe(ba);
+}
+
+// Image accordion: hover (mouse) or tap/focus opens a panel; the others squeeze to make room.
+const acc = document.querySelector('[data-acc]');
+if (acc) {
+  const open = (p) => acc.querySelectorAll('.panel').forEach((x) => { x.classList.toggle('open', x === p); x.setAttribute('aria-expanded', x === p); });
+  acc.querySelectorAll('.panel').forEach((p) => {
+    p.addEventListener('click', () => open(p));
+    p.addEventListener('focus', () => open(p));
+    if (matchMedia('(hover: hover)').matches) p.addEventListener('mouseenter', () => open(p));
+  });
+}
+
+// The main button leans toward the pointer a little.
+const magnet = document.querySelector('[data-magnet]');
+if (magnet && !reduce && matchMedia('(pointer: fine)').matches) {
+  magnet.style.transition = 'transform .25s cubic-bezier(.16,1,.3,1)';
+  magnet.addEventListener('pointermove', (e) => { const r = magnet.getBoundingClientRect(); magnet.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.18}px, ${(e.clientY - r.top - r.height / 2) * 0.3}px)`; });
+  magnet.addEventListener('pointerleave', () => { magnet.style.transform = ''; });
+}
