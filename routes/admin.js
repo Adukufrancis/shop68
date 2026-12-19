@@ -3,7 +3,7 @@ import * as L from '../lib.js';
 import * as A from '../views/admin.js';
 import { THEMES, FONTS, hexOk } from '../themes.js';
 import { keysLookRight, isTestKey } from '../pay.js';
-import { isPro, FREE_LIMIT } from '../plans.js';
+import { isPro, isBusiness, FREE_LIMIT } from '../plans.js';
 
 /** The store owner's admin, under /admin. */
 export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
@@ -280,6 +280,15 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
     const email = String(v.email || '').trim().toLowerCase();
     if (email && !L.emailOk(email)) return go(res, '/admin/settings', null, 'That email address does not look right.');
     await db.q('UPDATE owners SET email = $2, alerts = $3 WHERE id = $1', [req.owner.id, email, v.alerts === 'on']);
+    if (isBusiness(b, now()) && v.domain !== undefined) {
+      const domain = String(v.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+      if (domain && !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) return go(res, '/admin/settings', null, 'Type your domain like adirehouse.com.ng, without https:// or slashes.');
+      if (domain && /shop68/.test(domain)) return go(res, '/admin/settings', null, 'Use a domain you own.');
+      try { await db.q('UPDATE businesses SET domain = $2 WHERE id = $1', [b.id, domain]); } catch (e) {
+        if (e.code === '23505') return go(res, '/admin/settings', null, 'That domain is already connected to another store.');
+        throw e;
+      }
+    }
     await db.q('UPDATE businesses SET name=$2, about=$3, whatsapp=$4, address=$5, published=$6, hours=$7, slot_minutes=$8, capacity=$9, order_cutoff=$10 WHERE id=$1', [
       b.id, name, L.clip(v.about, 1200), wa, L.clip(v.address, 140), v.published === 'on', JSON.stringify(hours),
       [15, 30, 60].includes(+v.slot) ? +v.slot : b.slot_minutes, Math.min(50, Math.max(1, parseInt(v.capacity, 10) || b.capacity)),

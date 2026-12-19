@@ -22,7 +22,7 @@ export const phoneShown = (p) => (p && p.startsWith('234') ? '0' + p.slice(3) : 
 export const waLink = (p, text) => `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
 
 // ---------- page addresses ----------
-const RESERVED = new Set(['dashboard', 'login', 'logout', 'signup', 'p', 'static', 'admin', 'api', 'about', 'help', 'terms', 'privacy', 'shop68', 'www', 'app', 'support', 'forgot', 'reset', 'hq', 'hooks', 'pricing', 'robots', 'sitemap', 'blog', 'contact', 'plans', 'billing', 'settings', 'account', 'store', 'stores', 'shop']);
+const RESERVED = new Set(['dashboard', 'login', 'logout', 'signup', 'p', 'static', 'admin', 'api', 'about', 'help', 'terms', 'privacy', 'shop68', 'www', 'app', 'support', 'forgot', 'reset', 'hq', 'hooks', 'pricing', 'robots', 'sitemap', 'blog', 'contact', 'plans', 'billing', 'settings', 'account', 'store', 'stores', 'shop', 'themes', 'demos', 'welcome', 'features']);
 export function slugify(s) {
   return String(s ?? '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '').slice(0, 30);
 }

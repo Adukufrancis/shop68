@@ -2,6 +2,7 @@ import express from 'express';
 import * as L from '../lib.js';
 import * as S from '../views/store.js';
 import { isPro } from '../plans.js';
+import { THEMES } from '../themes.js';
 
 const HOLD_MINUTES = 30; // how long an unpaid online order or booking keeps its stock or time
 
@@ -41,6 +42,8 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
     const slug = String(req.params.slug).toLowerCase();
     req.biz = L.slugOk(slug) ? await db.one('SELECT * FROM businesses WHERE slug = $1', [slug]) : null;
     if (!req.biz) return next('route');
+    // Example stores can be seen in any theme: /demofashion?theme=chalk (used by the theme gallery).
+    if (req.biz.demo && THEMES[req.query.theme]) req.biz = { ...req.biz, theme: req.query.theme, c_bg: '', c_ink: '', c_accent: '', font: '' };
     if (req.biz.suspended) return res.status(503).send(S.closed(req.biz));
     if (!req.biz.published && req.owner?.id !== req.biz.owner_id) return res.status(503).send(S.closed(req.biz));
     next();
@@ -93,6 +96,7 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
   app.post('/:slug/checkout', loadBiz, h(async (req, res) => {
     const b = req.biz, v = req.body;
     if (b.mode === 'bookings') return res.redirect(`/${b.slug}`);
+    if (b.demo) return res.send(S.demoDone({ biz: b, kind: 'order' }));   // example stores never save orders
     const fail = (error) => checkoutPage(req, res, { error, v });
     if (!limit(req.ip)) return fail('Too many orders from this connection. Try again later.');
     let cart;
@@ -217,6 +221,7 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
   app.post('/:slug/book', loadBiz, h(async (req, res) => {
     const b = req.biz, v = req.body;
     if (b.mode !== 'bookings') return res.redirect(`/${b.slug}`);
+    if (b.demo) return res.send(S.demoDone({ biz: b, kind: 'booking' }));
     const fail = (error) => bookForm(req, res, { day: v.d, error, v });
     if (!limit(req.ip)) return fail('Too many bookings from this connection. Try again later.');
     const name = L.clip(v.name, 60), ph = L.phone(v.phone), start = parseInt(v.t, 10), day = String(v.d || '');

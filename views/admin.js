@@ -1,7 +1,7 @@
 import { esc, naira, phoneShown, clock, dayLabel, duration } from '../lib.js';
 import { page, flash, icon } from './layout.js';
 import { THEMES, FONTS, palette } from '../themes.js';
-import { isPro, daysLeft, FREE_LIMIT, PRO_FEATURES, FREE_FEATURES, proPriceKobo, priceFor } from '../plans.js';
+import { isPro, isBusiness, planName, daysLeft, FREE_LIMIT, PRO_FEATURES, FREE_FEATURES, BUSINESS_FEATURES, monthlyKobo, priceFor } from '../plans.js';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MODE = {
@@ -31,7 +31,7 @@ export function shell({ owner, biz, active, title, body, msg, err, actions = '',
     ['wa', '/admin/assistant', 'WhatsApp assistant'],
     ['card', '/admin/payments', 'Payments'],
     ['gear', '/admin/settings', 'Settings'],
-    ['star', '/admin/plan', isPro(biz, now) ? 'Plan: Pro' : 'Plan'],
+    ['star', '/admin/plan', isPro(biz, now) ? `Plan: ${planName(biz, now)}` : 'Plan'],
   ];
   const left = daysLeft(biz, now);
   const banner = biz.suspended ? '<p class="banner bad">Your store is paused by Shop68, so customers can\'t see it. Message Shop68 support to sort it out.</p>'
@@ -78,7 +78,7 @@ export function home({ owner, biz, host, stats, days, todo, recent, steps, msg, 
   const left = steps.filter((s) => !s.done);
   return shell({
     owner, biz, host, msg, err, active: '/admin', title: `Good to see you, ${owner.name.split(' ')[0]}`,
-    body: `${left.length ? `<section class="card setup"><h2>Finish setting up</h2><p class="muted">${steps.length - left.length} of ${steps.length} done. Pages with photos and payment options get more ${w.sales.toLowerCase()}.</p>
+    body: `${biz.onboarded ? '' : '<section class="card setup"><h2>Finish your 2-minute set-up</h2><p class="muted">Pick a look, add your first item, delivery and payment.</p><p><a class="btn accent" href="/admin/welcome">Continue set-up</a></p></section>'}${left.length && biz.onboarded ? `<section class="card setup"><h2>Finish setting up</h2><p class="muted">${steps.length - left.length} of ${steps.length} done. Pages with photos and payment options get more ${w.sales.toLowerCase()}.</p>
   <ol class="steps">${steps.map((s) => `<li class="${s.done ? 'done' : ''}"><a href="${s.href}">${esc(s.label)}</a></li>`).join('')}</ol></section>` : ''}
 <section class="card"><div class="stats">
   <div><span>Sales, last 30 days</span><b>${naira(stats.sales)}</b></div>
@@ -306,6 +306,10 @@ export function settings({ owner, biz, host, msg, err, now }) {
   <label>Customers at the same time <input name="capacity" value="${biz.capacity}" inputmode="numeric"><small>Chairs or staff working.</small></label></div>` : ''}
   ${biz.mode === 'food' ? `<label>Order cut-off <input type="time" name="cutoff" value="${esc(biz.order_cutoff)}" class="w-auto"><small>Orders after this time are for the day after tomorrow.</small></label>` : ''}
 </section>
+${isBusiness(biz) ? `<section class="card stack"><h2>Your own domain</h2>
+  <label>Domain <input name="domain" value="${esc(biz.domain)}" placeholder="adirehouse.com.ng" autocomplete="off" spellcheck="false"></label>
+  <ol class="muted small steps-l"><li>Buy the domain from any seller (Whogohost, Qservers, Namecheap…).</li><li>In its DNS settings, point <b>www</b> with a CNAME record to <b>${esc(host.replace(/^https?:\/\//, ''))}</b>.</li><li>Save it here, then message Shop68 support. We switch it on and add the padlock (https), usually the same day.</li></ol>
+</section>` : ''}
 <section class="card stack"><h2>Your account</h2>
   <label>Email <input name="email" type="email" value="${esc(owner.email)}" maxlength="120" autocomplete="email" placeholder="you@example.com"><small>For new-order alerts and to reset your password. Shop68 never shares it.</small></label>
   <label class="check"><input type="checkbox" name="alerts" ${owner.alerts ? 'checked' : ''}> Email me when a new ${modeWords(biz.mode).sale} comes in</label>
@@ -318,29 +322,31 @@ export function settings({ owner, biz, host, msg, err, now }) {
 
 // ---------------------------------------------------------------- plan
 export function plan({ owner, biz, host, msg, err, history, now, ready }) {
-  const pro = isPro(biz, now), price = proPriceKobo(), left = daysLeft(biz, now);
+  const name = planName(biz, now), left = daysLeft(biz, now);
   const until = biz.plan_until && new Date(biz.plan_until).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' });
   const tick = (t) => `<li>${esc(t)}</li>`;
-  return shell({
-    owner, biz, host, msg, err, now, active: '/admin/plan', title: 'Plan',
-    actions: pro ? pill('s-done', 'Pro') : pill('s-cancelled', 'Free'),
-    body: `${pro ? `<section class="card"><h2>You're on Pro</h2><p>Pro is paid until <b>${esc(until)}</b> (${left} day${left > 1 ? 's' : ''} left). Paying again adds time on top.</p></section>` : ''}
-<div class="plans">
-  <section class="card plan-card${pro ? '' : ' current'}"><h2>Free</h2><p class="price">₦0</p><ul class="ticks">${FREE_FEATURES.map(tick).join('')}</ul>${pro ? '' : '<p class="muted small">Your current plan.</p>'}</section>
-  <section class="card plan-card pro${pro ? ' current' : ''}"><h2>Pro</h2><p class="price">${naira(price)}<small>a month</small></p>
-    <ul class="ticks"><li>Everything in Free</li>${PRO_FEATURES.map(tick).join('')}</ul>
-    <form method="post" action="/admin/plan" class="stack">
+  const buy = (tier) => `<form method="post" action="/admin/plan" class="stack">
+      <input type="hidden" name="tier" value="${tier}">
       ${owner.email ? '' : '<label>Email for your receipt <input name="email" type="email" required maxlength="120" autocomplete="email"></label>'}
       <div class="choose">
-        <label><input type="radio" name="months" value="1" checked><span><b>1 month</b><small>${naira(priceFor(1))}</small></span></label>
-        <label><input type="radio" name="months" value="12"><span><b>12 months</b><small>${naira(priceFor(12))}, 2 months free</small></span></label>
+        <label><input type="radio" name="months" value="1" checked><span><b>1 month</b><small>${naira(priceFor(1, tier))}</small></span></label>
+        <label><input type="radio" name="months" value="12"><span><b>12 months</b><small>${naira(priceFor(12, tier))}, 2 free</small></span></label>
       </div>
-      <button class="btn accent"${ready ? '' : ' disabled'}>${pro ? 'Add more time' : 'Go Pro'} with Paystack</button>
-      ${ready ? '<p class="muted small">Pay by card, bank transfer or USSD. Pro starts as soon as Paystack confirms.</p>' : '<p class="muted small">Paying for Pro is not switched on yet.</p>'}
-    </form>
-  </section>
+      <button class="btn ${tier === 'pro' ? 'accent' : ''}"${ready ? '' : ' disabled'}>${name.toLowerCase() === tier ? 'Add more time' : `Get ${tier === 'pro' ? 'Pro' : 'Business'}`}</button>
+    </form>`;
+  return shell({
+    owner, biz, host, msg, err, now, active: '/admin/plan', title: 'Plan',
+    actions: pill(name === 'Free' ? 's-cancelled' : 's-done', name),
+    body: `${name !== 'Free' ? `<section class="card"><h2>You're on ${name}</h2><p>Paid until <b>${esc(until)}</b> (${left} day${left > 1 ? 's' : ''} left). Paying again adds time on top. Switching plan starts the new plan from today's remaining time.</p></section>` : ''}
+<div class="plans three">
+  <section class="card plan-card${name === 'Free' ? ' current' : ''}"><h2>Free</h2><p class="price">₦0</p><ul class="ticks">${FREE_FEATURES.map(tick).join('')}</ul>${name === 'Free' ? '<p class="muted small">Your current plan.</p>' : ''}</section>
+  <section class="card plan-card pro${name === 'Pro' ? ' current' : ''}"><span class="ribbon">Most stores</span><h2>Pro</h2><p class="price">${naira(monthlyKobo('pro'))}<small>a month</small></p>
+    <ul class="ticks"><li>Everything in Free</li>${PRO_FEATURES.map(tick).join('')}</ul>${buy('pro')}</section>
+  <section class="card plan-card tier-biz${name === 'Business' ? ' current' : ''}"><h2>Business</h2><p class="price">${naira(monthlyKobo('business'))}<small>a month</small></p>
+    <ul class="ticks"><li>Everything in Pro</li>${BUSINESS_FEATURES.map(tick).join('')}</ul>${buy('business')}</section>
 </div>
-${history.length ? `<section class="card flush"><h2 class="pad">Payments</h2><table class="table"><thead><tr><th>Date</th><th>Plan</th><th class="num">Amount</th></tr></thead><tbody>${history.map((p) => `<tr><td>${new Date(p.paid_at).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' })}</td><td>Pro, ${p.months} month${p.months > 1 ? 's' : ''}</td><td class="num">${naira(p.amount_kobo)}</td></tr>`).join('')}</tbody></table></section>` : ''}`,
+${ready ? '<p class="muted small">Pay by card, bank transfer or USSD on Paystack. Your plan starts as soon as Paystack confirms. Plans never renew by themselves.</p>' : '<p class="muted small">Paying for a plan is not switched on yet.</p>'}
+${history.length ? `<section class="card flush"><h2 class="pad">Payments</h2><table class="table"><thead><tr><th>Date</th><th>Plan</th><th class="num">Amount</th></tr></thead><tbody>${history.map((p) => `<tr><td>${new Date(p.paid_at).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' })}</td><td>${p.plan === 'business' ? 'Business' : 'Pro'}, ${p.months} month${p.months > 1 ? 's' : ''}</td><td class="num">${naira(p.amount_kobo)}</td></tr>`).join('')}</tbody></table></section>` : ''}`,
   });
 }
 

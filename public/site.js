@@ -78,3 +78,12 @@ if (stage && list) {
     }).observe(stage);
   }
 }
+
+// Theme gallery: show every theme on the same kind of store.
+document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-sample]').forEach((x) => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('iframe[data-theme]').forEach((f) => {
+    const store = b.dataset.sample || f.dataset.best, url = `/${store}?theme=${f.dataset.theme}`;
+    f.src = url; const full = f.closest('.tcard').querySelector('[data-full]'); if (full) full.href = url;
+  });
+}));

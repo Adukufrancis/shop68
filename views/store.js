@@ -1,10 +1,14 @@
 import { esc, naira, phoneShown, clock, dayLabel, hm, duration, lagos } from '../lib.js';
 import { page, flash, icon } from './layout.js';
 import { themeCss, palette } from '../themes.js';
+import { isBusiness } from '../plans.js';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+const demoBar = (biz) => (biz.demo ? `<div class="demo-bar"><span><b>Demo store.</b> Browse, fill a cart and try ${biz.mode === 'bookings' ? 'booking' : 'checkout'}. Nothing is really ordered.</span><a class="btn accent sm" href="/signup">Start your own free</a></div>` : '');
+
 function storePage({ biz, title, body, preview = false, desc = '' }) {
+  if (biz.demo) body = demoBar(biz) + body;
   return page({
     title, desc, css: ['store'], js: ['store', ...(preview ? ['preview'] : [])],
     head: `<style id="theme">${themeCss(biz)}</style>`,
@@ -144,7 +148,7 @@ function footer(biz, { now = new Date(), methods = [] } = {}) {
 <footer class="sf"><div class="w sf-in">
   <div><b class="sf-name">${esc(biz.name)}</b>${pw ? `<small>${esc(pw)}</small>` : ''}</div>
   <nav><a href="/${biz.slug}#${biz.mode === 'bookings' ? 'book' : 'shop'}">${biz.mode === 'bookings' ? 'Services' : biz.mode === 'food' ? 'Menu' : 'Shop'}</a>${biz.mode === 'bookings' ? '' : `<a href="/${biz.slug}#delivery">Delivery</a>`}<a href="/${biz.slug}#about">About</a></nav>
-  <div class="sf-end"><span>© ${new Date(now).getFullYear()} ${esc(biz.name)}</span><a href="/" class="made"><img src="/static/brand/shop68-symbol${palette(biz).dark ? '-reversed' : ''}.svg" alt="" width="18" height="18">Made with Shop68</a></div>
+  <div class="sf-end"><span>© ${new Date(now).getFullYear()} ${esc(biz.name)}</span>${isBusiness(biz) ? '' : `<a href="/" class="made"><img src="/static/brand/shop68-symbol${palette(biz).dark ? '-reversed' : ''}.svg" alt="" width="18" height="18">Made with Shop68</a>`}</div>
 </div></footer>`;
 }
 
@@ -283,3 +287,13 @@ export function receipt({ biz, kind, x, lines, wa, error }) {
 }
 
 export const closed = (biz) => storePage({ biz, title: biz.name, body: `<main class="w receipt"><h1>${esc(biz.name)}</h1><p>This store is closed for now. Please check back later.</p></main>` });
+
+/** What a customer would see after ordering, in an example store, where nothing is saved. */
+export const demoDone = ({ biz, kind }) => storePage({ biz, title: `Demo ${kind} · ${biz.name}`, body: `${header(biz)}<main class="w receipt demo-done">
+  <p class="big-tick" aria-hidden="true">✓</p>
+  <h1>That's how easy it is.</h1>
+  <p class="lead-l">In a real store, this ${kind} would now be in the owner's dashboard, with an email alert${kind === 'order' ? ' and the customer\'s receipt' : ' and the time held'}. Because this is a demo, nothing was saved and no one was charged.</p>
+  <div class="cta"><a class="btn accent" href="/signup">Start your store free</a><a class="btn line" href="/${biz.slug}">Back to the demo</a></div>
+  <p class="muted small">Your store would look like this, with your own products, prices, colours and link.</p>
+  <script>try{localStorage.removeItem("cart:${esc(biz.slug)}")}catch(e){}</script>
+</main>` });

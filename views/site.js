@@ -1,6 +1,7 @@
 import { esc, naira } from '../lib.js';
 import { page, flash } from './layout.js';
-import { FREE_FEATURES, PRO_FEATURES, proPriceKobo, priceFor } from '../plans.js';
+import { FREE_FEATURES, PRO_FEATURES, BUSINESS_FEATURES, monthlyKobo, priceFor } from '../plans.js';
+import { THEMES, FONTS } from '../themes.js';
 
 // Contact details for support, set in Render: SUPPORT_WHATSAPP (a phone number) and SUPPORT_EMAIL.
 const supportWa = () => String(process.env.SUPPORT_WHATSAPP || '').replace(/\D/g, '').replace(/^0/, '234');
@@ -14,22 +15,22 @@ const foot = () => `<footer class="foot"><div class="w"><img src="/static/brand/
 
 const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="122" height="34"></a><nav>${owner
   ? '<a href="/admin">Your store</a>'
-  : '<a href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a>'}</nav></div></header>`;
+  : '<a class="hide-s" href="/#demos">Demos</a><a class="hide-s" href="/themes">Themes</a><a class="hide-s" href="/#pricing">Pricing</a><a href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a>'}</nav></div></header>`;
 
 // Small working-looking store screens for the home page. Labelled as examples.
-const phone = (cls, inner) => `<div class="phone ${cls}"><div class="scr">${inner}</div></div>`;
+const phone = (cls, inner, href) => `<a class="phone ${cls}" href="${href}" aria-label="Open the demo store"><div class="scr">${inner}</div></a>`;
 const salon = phone('t-oxblood', `<div class="m-top"><b>Glow by Ifeoma</b><span class="m-btn">Book</span></div>
 <div class="m-hero"><b class="m-h">Braids that last.</b><span>Knotless, locs and wigs in Garki</span><span class="m-chip">Open now · closes 7pm</span></div>
 <ul class="m-list"><li><span>Knotless braids<small>4 hr</small></span><b>₦18,000</b></li><li><span>Soft locs<small>5 hr</small></span><b>₦25,000</b></li><li><span>Wig install<small>2 hr</small></span><b>₦12,000</b></li></ul>
-<div class="m-slots"><i>10:00am</i><i class="on">11:30am</i><i>1:00pm</i><i>2:30pm</i></div>`);
+<div class="m-slots"><i>10:00am</i><i class="on">11:30am</i><i>1:00pm</i><i>2:30pm</i></div>`, '/demosalon');
 const boutique = phone('t-chalk', `<div class="m-top"><b>ADIRE HOUSE</b><span class="m-bag">2</span></div>
 <div class="m-cats"><i class="on">All</i><i>Sets</i><i>Bags</i><i>Shirts</i></div>
 <ul class="m-grid"><li><span class="m-pic p1"></span><small>Indigo two-piece</small><b>₦32,000</b></li><li><span class="m-pic p2"></span><small>Tie-dye tote</small><b>₦9,500</b></li><li><span class="m-pic p3"></span><small>Kampala shirt</small><b>₦14,000</b></li><li><span class="m-pic p4"></span><small>Wrap skirt</small><b>₦11,000</b></li></ul>
-<div class="m-checkout">Checkout · ₦41,500</div>`);
+<div class="m-checkout">Checkout · ₦41,500</div>`, '/demofashion');
 const kitchen = phone('t-lagoon', `<div class="m-top"><b>Mama T Kitchen</b><span class="m-bag">3</span></div>
 <div class="m-hero"><b class="m-h">Sunday rice, any day.</b><span>Order by 6pm for tomorrow</span></div>
 <ul class="m-list"><li><span>Jollof and chicken</span><b>₦3,500</b></li><li><span>Egusi and pounded yam</span><b>₦5,000</b></li><li><span>Moi moi</span><b>₦800</b></li></ul>
-<div class="m-checkout">Deliver to Wuse 2 · ₦1,500</div>`);
+<div class="m-checkout">Deliver to Wuse 2 · ₦1,500</div>`, '/demokitchen');
 
 export function home(owner) {
   return page({
@@ -40,12 +41,35 @@ export function home(owner) {
 <main>
 <section class="hero"><div class="w hero-grid">
   <div class="copy">
-    <h1>Your shop, online by tonight.</h1>
-    <p class="lead">Products, food orders or salon bookings on one page with your own link. Customers pay by card, transfer or on delivery, and you run it all from your phone.</p>
-    <div class="cta"><a class="btn accent" href="/signup" data-magnet>Start your store</a><a class="btn line" href="#how">See how it works</a></div>
-    <ul class="facts"><li>Prices in naira</li><li>Paystack, transfer or cash</li><li>Share on WhatsApp</li></ul>
+    <p class="kicker">Store, payments, delivery and WhatsApp in one place</p>
+    <h1>Run your whole business from one link.</h1>
+    <p class="lead">Sell products, take food orders or salon bookings, get paid by card, transfer or on delivery, set delivery fees by area, and let an assistant answer WhatsApp. All from your phone.</p>
+    <div class="cta"><a class="btn accent" href="/signup" data-magnet>Start your store free</a><a class="btn line" href="#demos">Try a demo store</a></div>
+    <ul class="facts"><li>Prices in naira</li><li>Paystack, transfer or cash</li><li>Ready in 10 minutes</li></ul>
   </div>
-  <div class="phones" aria-label="Example stores made with Shop68" data-explode>${salon}${boutique}${kitchen}<p class="cap">Example stores</p></div>
+  <div class="phones" aria-label="Example stores made with Shop68" data-explode>${salon}${boutique}${kitchen}<p class="cap">Example stores. Tap one to try it.</p></div>
+</div></section>
+
+<section class="suite"><div class="w">
+  <h2>Everything a small business needs to sell, in one place</h2>
+  <ul class="suite-grid">
+    <li><b>Online store</b><span>Your link, your colours, products with photos, stock that counts down.</span></li>
+    <li><b>Payments</b><span>Paystack card, transfer and USSD, bank transfer or pay on delivery.</span></li>
+    <li><b>Orders and bookings</b><span>Every order or appointment in one list, with what to do next.</span></li>
+    <li><b>Delivery</b><span>Your areas and fees, free delivery from an amount, cut-off times for food.</span></li>
+    <li><b>WhatsApp assistant</b><span>Answers prices, stock and delivery questions day and night.</span></li>
+    <li><b>Customers and sales</b><span>Who buys, how much and how often, with email alerts for new orders.</span></li>
+  </ul>
+</div></section>
+
+<section class="demos" id="demos"><div class="w">
+  <h2>Try a real store</h2>
+  <p class="sub">Three demo stores. Browse, fill a cart and check out: nothing is really ordered.</p>
+  <div class="demo-cards">
+    <a class="dcard t-chalk" href="/demofashion"><span class="dc-pic" style="background-image:url('/static/demo/fashion.svg')"></span><b>Adire House</b><span>Clothes and bags · products, sizes, sale prices</span><em>Open the store</em></a>
+    <a class="dcard t-lagoon" href="/demokitchen"><span class="dc-pic" style="background-image:url('/static/demo/kitchen.svg')"></span><b>Mama T Kitchen</b><span>Food · menu, delivery days, area fees</span><em>Open the store</em></a>
+    <a class="dcard t-oxblood" href="/demosalon"><span class="dc-pic" style="background-image:url('/static/demo/salon.svg')"></span><b>Glow by Ifeoma</b><span>Salon · services, free times, deposits</span><em>Open the store</em></a>
+  </div>
 </div></section>
 
 <section class="ba-sec"><div class="w">
@@ -133,11 +157,13 @@ export function home(owner) {
 </div></section>
 
 <section class="pricing" id="pricing"><div class="w">
-  <h2>Start free. Go Pro when the orders come.</h2>
+  <h2>Start free. Grow when the orders come.</h2>
   <div class="tiers">
     <div class="tier"><h3>Free</h3><p class="amt">₦0<small>forever</small></p><ul>${FREE_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><a class="btn line" href="/signup">Start free</a></div>
-    <div class="tier pro"><h3>Pro</h3><p class="amt">${naira(proPriceKobo())}<small>a month</small></p><ul><li>Everything in Free</li>${PRO_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><a class="btn accent" href="/signup">Start free, upgrade any time</a><p class="fine">Or ${naira(priceFor(12))} a year. Paystack fees on your sales go to Paystack, not us.</p></div>
+    <div class="tier pro"><span class="ribbon">Most stores</span><h3>Pro</h3><p class="amt">${naira(monthlyKobo('pro'))}<small>a month</small></p><ul><li>Everything in Free</li>${PRO_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><a class="btn accent" href="/signup">Start free, upgrade any time</a><p class="fine">Or ${naira(priceFor(12, 'pro'))} a year.</p></div>
+    <div class="tier"><h3>Business</h3><p class="amt">${naira(monthlyKobo('business'))}<small>a month</small></p><ul><li>Everything in Pro</li>${BUSINESS_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><a class="btn line" href="/signup">Start free, upgrade any time</a><p class="fine">Or ${naira(priceFor(12, 'business'))} a year.</p></div>
   </div>
+  <p class="fine-c">Paystack's own fees on your sales go to Paystack, not us. Plans never renew by themselves.</p>
 </div></section>
 </main>
 ${foot()}`,
@@ -151,6 +177,7 @@ export function signup({ owner, error, v = {} }) {
 <h1>Start your store</h1>
 ${flash(error, 'err')}
 <form method="post" action="/signup" class="stack">
+  ${THEMES[v.theme] ? `<input type="hidden" name="theme" value="${esc(v.theme)}"><p class="flash">Your store will start in the <b>${esc(THEMES[v.theme].name)}</b> theme. You can change it any time.</p>` : ''}
   <fieldset><legend>What do you sell?</legend><div class="kind">
     <label><input type="radio" name="mode" value="products" ${!v.mode || v.mode === 'products' ? 'checked' : ''}><span><b>Products</b><small>Clothes, beauty, gadgets</small></span></label>
     <label><input type="radio" name="mode" value="food" ${v.mode === 'food' ? 'checked' : ''}><span><b>Food</b><small>Caterers, kitchens, bakers</small></span></label>
@@ -259,3 +286,24 @@ export const privacy = () => legal('Privacy Policy', '19 December 2026', [
   ['Security', 'We use encrypted connections, scramble passwords, encrypt payment and WhatsApp keys, and limit who can reach our systems. No service is perfectly secure, so if we learn of a breach that affects you, we will tell you and the regulator as the law requires.'],
   ['Changes', 'If we change this policy in an important way, we will say so here and, for store owners, in the dashboard or by email.'],
 ]);
+
+// ---------------------------------------------------------------- theme gallery
+const SAMPLE = { adire: 'demofashion', chalk: 'demofashion', oxblood: 'demosalon', lagoon: 'demokitchen', shea: 'demokitchen' };
+export function themes() {
+  return page({
+    title: 'Themes · Shop68', css: ['site'], js: ['site'], desc: 'Five store themes made for Nigerian businesses. See each one on a real store.',
+    body: `${top(null)}<main class="themes-pg"><div class="w">
+  <h1>Pick a look. Make it yours.</h1>
+  <p class="lead-d">Every theme works for products, food and bookings, on phones first. Change the colours, the heading font and the top of the page after you sign up, and see it change as you edit.</p>
+  <div class="store-pick" role="tablist" aria-label="See the themes on"><span>See them on:</span>
+    <button role="tab" aria-selected="true" data-sample="">Best match</button><button role="tab" aria-selected="false" data-sample="demofashion">Fashion</button><button role="tab" aria-selected="false" data-sample="demokitchen">Food</button><button role="tab" aria-selected="false" data-sample="demosalon">Salon</button>
+  </div>
+  <ul class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<li class="tcard">
+    <div class="tframe"><iframe src="/${SAMPLE[k]}?theme=${k}" data-theme="${k}" data-best="${SAMPLE[k]}" title="${esc(t.name)} theme preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
+    <div class="tmeta"><div><h2>${esc(t.name)}</h2><p>${esc(t.note)} · ${esc(FONTS[t.font].name)}</p></div><span class="sw3"><i style="background:${t.bg}"></i><i style="background:${t.ink}"></i><i style="background:${t.accent}"></i></span></div>
+    <div class="tacts"><a class="btn accent sm" href="/signup?theme=${k}">Use ${esc(t.name)}</a><a class="btn line sm" href="/${SAMPLE[k]}?theme=${k}" data-full target="_blank" rel="noopener">See it full size</a></div>
+  </li>`).join('')}</ul>
+  <p class="fine-c">More themes are coming, including ones made by Nigerian designers.</p>
+</div></main>${foot()}`,
+  });
+}

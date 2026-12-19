@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { createApp } from '../server.js';
 import { makeDb } from '../db.js';
-import { FREE_LIMIT, proPriceKobo } from '../plans.js';
+import { FREE_LIMIT, proPriceKobo, businessPriceKobo } from '../plans.js';
 
 // Its own database, so it can run beside the other test files.
 const URL_ = process.env.TEST_DATABASE_URL3 || 'postgres://shop:shop@127.0.0.1:5432/shop68_test3';
@@ -155,7 +155,7 @@ test(`free plan holds ${FREE_LIMIT} products; Pro is bought with Shop68's Paysta
   assert.match(decodeURIComponent(r.location), /free plan holds 15/);
   r = await o.post('/admin/catalog/new', { name: 'One more', price: '1000', available: 'on' });
   assert.match(decodeURIComponent(r.location), /free plan holds/);
-  assert.match((await o.get('/admin/plan')).text, /Go Pro with Paystack/);
+  assert.match((await o.get('/admin/plan')).text, /Get Pro/); assert.match((await o.get('/admin/plan')).text, /Get Business/);
 
   // No email yet: asked for one, then sent to Paystack with Shop68's own key.
   r = await o.post('/admin/plan', { months: '12' });
@@ -232,4 +232,73 @@ test('HQ: only the team; pause a store, give Pro, make a reset link', async () =
   assert.match(r.location, /^\/admin/);
   assert.equal((await b.get(path)).status, 410, 'a link works once');
   assert.equal((await shop.get('/admin')).location, '/login', 'the owner is signed out elsewhere');
+});
+
+test('Business plan: own domain serves the store, no Shop68 badge; Pro keeps the badge', async () => {
+  const o = await signup('08035550000', 'zaynabwears');
+  assert.match((await browser().get('/zaynabwears')).text, /Made with Shop68/);
+  let r = await o.post('/admin/plan', { months: '1', tier: 'business', email: 'z@example.com' });
+  const s = started.at(-1); assert.equal(s.amount, businessPriceKobo());
+  paidRefs.set(s.reference, s.amount);
+  assert.match(decodeURIComponent((await o.get(`/admin/plan/paid?reference=${s.reference}`)).location), /You are on Business/);
+  assert.equal((await db.one("SELECT plan FROM businesses WHERE slug = 'zaynabwears'")).plan, 'business');
+  assert.doesNotMatch((await browser().get('/zaynabwears')).text, /Made with Shop68/);
+  // Domain in settings (Business only), then the domain shows the store.
+  r = await o.post('/admin/settings', { name: 'Zaynab Wears', published: 'on', email: 'z@example.com', alerts: 'on', open1: 'on', from1: '09:00', to1: '18:00', domain: 'https://www.ZaynabWears.com.ng/' });
+  assert.match(r.location, /msg=/);
+  assert.equal((await db.one("SELECT domain FROM businesses WHERE slug = 'zaynabwears'")).domain, 'zaynabwears.com.ng');
+  const onDomain = (path) => fetch(base + path, { headers: { 'x-forwarded-host': 'www.zaynabwears.com.ng' }, redirect: 'manual' });
+  r = await onDomain('/'); assert.equal(r.status, 200); assert.match(await r.text(), /Zaynab Wears/);
+  r = await onDomain('/zaynabwears/checkout'); assert.equal(r.status, 200, 'store links keep working on the domain');
+  r = await onDomain('/admin'); assert.equal(r.status, 302); assert.match(r.headers.get('location'), /^https:\/\/shop68\.test\/admin/);
+  // When Business ends, the domain stops (falls through to the normal site).
+  await db.q("UPDATE businesses SET plan_until = $1 WHERE slug = 'zaynabwears'", [new Date(+NOW - 1000)]);
+  r = await onDomain('/'); assert.doesNotMatch(await r.text(), /Zaynab Wears/);
+  // A free store can't set a domain.
+  const f = await signup('08035550001', 'freebie');
+  await f.post('/admin/settings', { name: 'freebie', open1: 'on', from1: '09:00', to1: '18:00', domain: 'freebie.com' });
+  assert.equal((await db.one("SELECT domain FROM businesses WHERE slug = 'freebie'")).domain, '');
+});
+
+test('demo stores: browse and try checkout or booking, nothing saved; theme gallery previews them', async () => {
+  for (const slug of ['demofashion', 'demokitchen', 'demosalon']) {
+    const r = await browser().get(`/${slug}`); assert.equal(r.status, 200); assert.match(r.text, /Demo store\./);
+  }
+  const item = await db.one("SELECT i.id FROM items i JOIN businesses b ON b.id = i.business_id WHERE b.slug = 'demofashion' AND i.stock IS NULL LIMIT 1");
+  const before = (await db.one('SELECT COUNT(*)::int AS n FROM orders')).n;
+  let r = await browser().post('/demofashion/checkout', { cart: JSON.stringify([{ id: item.id, qty: 1 }]), name: 'Visitor', phone: '08050000000', pay: 'delivery' });
+  assert.match(r.text, /That's how easy it is/);
+  assert.equal((await db.one('SELECT COUNT(*)::int AS n FROM orders')).n, before, 'no order saved');
+  r = await browser().post('/demosalon/book', { s: '1', d: '2026-12-22', t: '600', name: 'V', phone: '08050000000' });
+  assert.match(r.text, /That's how easy it is/);
+  const photo = await db.one("SELECT mime FROM photos p JOIN businesses b ON b.id = p.business_id WHERE b.slug = 'demokitchen' LIMIT 1");
+  assert.equal(photo.mime, 'image/svg+xml');
+  r = await browser().get('/themes'); assert.match(r.text, /demofashion\?theme=chalk/); assert.match(r.text, /signup\?theme=shea/);
+  r = await browser().get('/demofashion?theme=chalk'); assert.match(r.text, /#f3f3ef/i, 'demo store in another theme');
+  r = await browser().get('/signup?theme=lagoon'); assert.match(r.text, /Lagoon<\/b> theme/);
+  assert.equal((await db.one("SELECT COUNT(*)::int AS n FROM businesses WHERE demo")).n, 3, 'made once, not on every start');
+  // Demo stores are left out of the team's totals.
+  const team = browser(); await team.post('/login', { phone: '08099990000', password: 'password123' });
+});
+
+test('set-up guide: new stores walk through look, first item, delivery, payment, live', async () => {
+  const o = browser();
+  let r = await o.post('/signup', { name: 'Bola Ade', phone: '08036660000', business: 'Bola Bakes', slug: 'bolabakes', mode: 'food', password: 'password123', agree: 'on', theme: 'shea' }, { 'x-forwarded-for': '10.9.9.9' });
+  assert.equal(r.location, '/admin/welcome');
+  assert.equal((await db.one("SELECT theme, onboarded FROM businesses WHERE slug = 'bolabakes'")).theme, 'shea');
+  assert.match((await o.get('/admin/welcome')).text, /Let's open Bola Bakes/);
+  assert.match((await o.get('/admin')).text, /Finish your 2-minute set-up/);
+  r = await o.post('/admin/welcome/look', { theme: 'lagoon', tagline: 'Cakes for every party.' }); assert.match(r.location, /step=2/);
+  r = await o.post('/admin/welcome/first', { name: 'Red velvet cake', price: '25,000', category: 'Cakes' }); assert.match(r.location, /step=2/);
+  assert.match((await o.get('/admin/welcome?step=2')).text, /Your first dish is in/);
+  r = await o.post('/admin/welcome/delivery', [['area', 'Wuse 2'], ['fee', '1,500'], ['area', 'Lugbe'], ['fee', '3,000'], ['area', ''], ['fee', ''], ['free_from', '40,000']]); assert.match(r.location, /step=4/);
+  r = await o.post('/admin/welcome/pay', { pay_transfer: 'on', bank_name: 'GTBank', bank_account_name: 'Bola Ade', bank_account_no: '12345' });
+  assert.match(decodeURIComponent(r.location), /10-digit/);
+  r = await o.post('/admin/welcome/pay', { pay_delivery: 'on', pay_transfer: 'on', bank_name: 'GTBank', bank_account_name: 'Bola Ade', bank_account_no: '0123456789' }); assert.match(r.location, /step=5/);
+  r = await o.get('/admin/welcome?step=5'); assert.match(r.text, /Bola Bakes is live!/); assert.match(r.text, /wa\.me\/\?text=/);
+  const b = await db.one("SELECT * FROM businesses WHERE slug = 'bolabakes'");
+  assert.equal(b.onboarded, true); assert.equal(b.theme, 'lagoon'); assert.equal(b.free_delivery_kobo, 4000000); assert.equal(b.pay_transfer, true);
+  assert.equal((await db.one('SELECT price_kobo FROM items WHERE business_id = $1', [b.id])).price_kobo, 2500000);
+  assert.equal((await db.q('SELECT * FROM delivery_areas WHERE business_id = $1', [b.id])).length, 2);
+  assert.doesNotMatch((await o.get('/admin')).text, /Finish your 2-minute set-up/);
 });

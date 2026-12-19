@@ -13,12 +13,17 @@ import { mountPlan } from './routes/plan.js';
 import { mountHq } from './routes/hq.js';
 import { mailer } from './mailer.js';
 import { makeAlerts } from './alerts.js';
+import { isBusiness } from './plans.js';
+import { THEMES } from './themes.js';
+import { mountWelcome } from './routes/welcome.js';
+import { ensureDemos } from './demo.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 export async function createApp({ db = makeDb(), secret = process.env.SESSION_SECRET, now = () => new Date(), fetchImpl = fetch, sweepEvery = 5 * 60000, send = mailer(fetchImpl) } = {}) {
   if (!secret || secret.length < 16) throw new Error('Set SESSION_SECRET to a long random string (16+ characters).');
   await db.migrate();
+  if (process.env.DEMO_STORES !== 'off') await ensureDemos(db).catch((e) => console.error('demo stores', e.message));
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -39,6 +44,18 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   const signInLimit = L.limiter(10, 15 * 60000), customerLimit = L.limiter(30, 60 * 60000);
   const host = (req) => process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
 
+  // ---- Business plan: a store on its own domain. adirehouse.com.ng/ shows /adirehouse, and its links keep working.
+  const mainHost = () => { try { return new URL(process.env.PUBLIC_URL).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  app.use(h(async (req, res, next) => {
+    const hn = String(req.hostname || '').toLowerCase().replace(/^www\./, '');
+    if (!hn || hn === mainHost() || /(^localhost$|^127\.|\.onrender\.com$)/.test(hn) || /^\/(static|p|hooks)\//.test(req.path) || /^\/(favicon\.ico|apple-touch-icon\.png|robots\.txt)$/.test(req.path)) return next();
+    const b = await db.one("SELECT slug, plan, plan_until FROM businesses WHERE domain = $1 AND NOT suspended", [hn]);
+    if (!b || !isBusiness(b, now())) return next();
+    if (/^\/(admin|login|signup|logout|forgot|reset|hq)(\/|$)/.test(req.path)) return res.redirect((process.env.PUBLIC_URL || '') + req.originalUrl);
+    if (req.path !== `/${b.slug}` && !req.path.startsWith(`/${b.slug}/`)) req.url = `/${b.slug}${req.url === '/' || req.url.startsWith('/?') ? req.url.slice(1) : req.url}`;
+    next();
+  }));
+
   // ---- who is signed in
   app.use(h(async (req, res, next) => {
     // The cookie holds "<owner id>v<session version>"; a password reset raises the version and signs out old sessions.
@@ -56,7 +73,8 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
 
   // ---------------------------------------------------------------- home, sign up, log in
   app.get('/', (req, res) => res.send(Site.home(req.owner)));
-  app.get('/signup', (req, res) => (req.owner ? res.redirect('/admin') : res.send(Site.signup({}))));
+  app.get('/signup', (req, res) => (req.owner ? res.redirect('/admin') : res.send(Site.signup({ v: { theme: req.query.theme } }))));
+  app.get('/themes', (req, res) => res.send(Site.themes()));
   app.post('/signup', h(async (req, res) => {
     const v = req.body;
     const fail = (error) => res.status(400).send(Site.signup({ error, v }));
@@ -73,11 +91,11 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
     try {
       const id = await db.tx(async (t) => {
         const o = await t.one('INSERT INTO owners (phone, name, pass_hash, email) VALUES ($1, $2, $3, $4) RETURNING id', [ph, name, L.hashPassword(v.password), email]);
-        await t.q('INSERT INTO businesses (owner_id, slug, name, mode, whatsapp) VALUES ($1, $2, $3, $4, $5)', [o.id, slug, business, mode, ph]);
+        await t.q('INSERT INTO businesses (owner_id, slug, name, mode, whatsapp, theme, onboarded) VALUES ($1, $2, $3, $4, $5, $6, false)', [o.id, slug, business, mode, ph, THEMES[v.theme] ? v.theme : 'adire']);
         return o.id;
       });
       setSession(res, id);
-      res.redirect('/admin?msg=' + encodeURIComponent('Your store is ready. Follow the steps below to finish it.'));
+      res.redirect('/admin/welcome');
     } catch (e) {
       if (e.code !== '23505') throw e;
       return fail(/slug/.test(e.constraint || e.detail) ? `shop68.ng/${slug} is taken. Try another link.` : 'That phone number already has a store. Log in instead.');
@@ -114,6 +132,7 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   const { makeLink } = mountAccount(app, { db, h, secret, now, host, send, setSession });
   mountHq(app, { db, h, now, host, makeLink });
   mountPlan(app, { db, h, mustOwn, now, host, pay });
+  mountWelcome(app, { db, h, mustOwn, host });
   mountAdmin(app, { db, h, mustOwn, secret, now, host, sales });
   mountAssistant(app, { db, h, mustOwn, secret, now, host, fetchImpl });
   mountStore(app, { db, h, secret, now, host, pay, sales, limit: customerLimit });

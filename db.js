@@ -190,7 +190,11 @@ CREATE TABLE IF NOT EXISTS resets (
 ALTER TABLE businesses ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free';
 ALTER TABLE businesses ADD COLUMN IF NOT EXISTS plan_until TIMESTAMPTZ;
 ALTER TABLE businesses ADD COLUMN IF NOT EXISTS suspended BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE businesses ADD COLUMN IF NOT EXISTS free_delivery_kobo INT;   -- orders from this subtotal deliver free; null: never
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS free_delivery_kobo INT;
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS domain TEXT NOT NULL DEFAULT '';          -- Business plan: the owner's own domain
+CREATE UNIQUE INDEX IF NOT EXISTS businesses_domain ON businesses (domain) WHERE domain <> '';
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS demo BOOLEAN NOT NULL DEFAULT false;      -- Shop68's example stores: browse, no real orders
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS onboarded BOOLEAN NOT NULL DEFAULT true;  -- new stores start false and get the set-up guide   -- orders from this subtotal deliver free; null: never
 CREATE TABLE IF NOT EXISTS plan_payments (
   id SERIAL PRIMARY KEY,
   business_id INT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
@@ -201,4 +205,5 @@ CREATE TABLE IF NOT EXISTS plan_payments (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   paid_at TIMESTAMPTZ
 );
+ALTER TABLE plan_payments ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'pro';
 `;
