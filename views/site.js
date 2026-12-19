@@ -64,16 +64,74 @@ export function home(owner, deleted = false) {
   <div class="hero-art">${storePreview()}</div>
 </div></section>
 
-<section class="suite"><div class="w">
-  <h2>Everything a small business needs to sell, in one place</h2>
-  <ul class="suite-grid">
-    <li><b>Online store</b><span>Your link, your colours, products with photos, stock that counts down.</span></li>
-    <li><b>Payments</b><span>Bank transfer or pay on delivery on every plan. Paystack card, transfer and USSD with Pro.</span></li>
-    <li><b>Orders and bookings</b><span>Every order or appointment in one list, with what to do next.</span></li>
-    <li><b>Delivery</b><span>Your areas and fees, free delivery from an amount, cut-off times for food.</span></li>
-    <li><b>WhatsApp assistant <em class="pro-t">Pro</em></b><span>Answers prices, stock and delivery questions day and night.</span></li>
-    <li><b>Customers and sales</b><span>Who buys, how much and how often, with email alerts for new orders.</span></li>
-  </ul>
+<section class="suite" aria-labelledby="suite-h"><div class="w">
+  <header class="su-head">
+    <h2 id="suite-h">Everything a small business needs to sell, in one place</h2>
+    <p>No more notebooks, screenshots of payment alerts or forty-message chats to take one order. Shop68 gives you a store, a way to get paid and one place to run it all.</p>
+  </header>
+
+  <div class="su-row su-a">
+    <article class="su-feat su-store">
+      <div class="su-txt"><h3>Online store</h3><p>Your link, your colours, products with photos, and stock that counts down.</p></div>
+      <div class="ui ui-product" aria-hidden="true">
+        <img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy" decoding="async">
+        <div class="uip-info">
+          <span class="uip-store">Kemi's Adire</span>
+          <b class="uip-name">Olókun indigo circles</b>
+          <span class="uip-price">₦12,500 <s>₦15,000</s></span>
+          <span class="uip-stock">Only 3 left</span>
+          <span class="uip-qty"><i>−</i>1<i>+</i></span>
+          <span class="uip-add">Add to cart</span>
+          <span class="uip-link">shop68.ng/kemisadire</span>
+        </div>
+      </div>
+    </article>
+    <article class="su-feat su-pay">
+      <div class="su-txt"><h3>Payments</h3><p>Paystack card, transfer and USSD, bank transfer or pay on delivery.</p></div>
+      <div class="ui ui-pay" aria-hidden="true">
+        <span class="uipay-h">How will you pay?</span>
+        <span class="uipay-opt on"><i></i><b>Card, transfer or USSD</b><em>Paystack · Pro</em></span>
+        <span class="uipay-opt"><i></i><b>Bank transfer</b><em>GTBank · 0123456789</em></span>
+        <span class="uipay-opt"><i></i><b>Pay on delivery</b><em>Cash or transfer</em></span>
+        <span class="uipay-ok"><b>✓</b>Order KQ5C8N marked paid</span>
+      </div>
+    </article>
+  </div>
+
+  <div class="su-row su-b">
+    <article class="su-feat su-orders">
+      <div class="su-txt"><h3>Orders and bookings</h3><p>Every order or appointment in one list, with what to do next.</p></div>
+      <div class="ui ui-orders" aria-hidden="true">
+        <span class="uio-todo">3 new orders to confirm</span>
+        <span class="uio-row"><b>Tunde Bakare</b><span>2 × Olókun indigo circles</span><em>₦26,500</em><i class="p-new">New</i></span>
+        <span class="uio-row"><b>Amina Yusuf</b><span>1 × Lagoon stripe</span><em>₦12,500</em><i class="p-claim">Says paid</i></span>
+        <span class="uio-row"><b>Chioma Obi</b><span>3 × Eleko polka dot</span><em>₦28,500</em><i class="p-paid">Paid</i></span>
+        <span class="uio-row"><b>Ifeoma N.</b><span>Knotless braids · Sat 11:30am</span><em>₦18,000</em><i class="p-ok">Confirmed</i></span>
+      </div>
+    </article>
+    <article class="su-feat su-deliv">
+      <div class="su-txt"><h3>Delivery</h3><p>Your delivery areas and fees, free delivery thresholds and food cut-off times.</p></div>
+      <div class="ui ui-deliv" aria-hidden="true">
+        <span class="uid-row"><span>Wuse 2</span><b>₦1,500</b></span>
+        <span class="uid-row"><span>Garki</span><b>₦1,500</b></span>
+        <span class="uid-row"><span>Gwarinpa</span><b>₦3,000</b></span>
+        <span class="uid-row"><span>Lugbe</span><b>₦3,000</b></span>
+        <span class="uid-note">Free delivery from ₦50,000</span>
+        <span class="uid-note">Order by 6:00pm for tomorrow</span>
+      </div>
+    </article>
+  </div>
+
+  <div class="su-row su-c">
+    <article class="su-small">
+      <h3>WhatsApp assistant <em class="pro-t">Pro</em></h3><p>Answers prices, stock and delivery questions day and night.</p>
+      <div class="ui-chat" aria-hidden="true"><span class="in">How much is the indigo fabric?</span><span class="out">Olókun indigo circles is ₦12,500 for 2 yards. We have 3 left.</span></div>
+    </article>
+    <article class="su-small">
+      <h3>Customers and sales</h3><p>See who buys, how much they spend and how often, with email alerts for new orders.</p>
+      <div class="ui-cust" aria-hidden="true"><span><b>Chioma Obi</b><em>6 orders</em><i>₦94,000</i></span><span><b>Tunde Bakare</b><em>3 orders</em><i>₦41,500</i></span><span class="mail">✉ New order KQ5C8N: ₦26,500 from Tunde</span></div>
+    </article>
+  </div>
 </div></section>
 
 <section class="demos" id="demos"><div class="w">
