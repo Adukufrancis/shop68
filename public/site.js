@@ -16,7 +16,7 @@ if (ba) {
     if (e.key === 'ArrowRight') { set(now + 5); e.preventDefault(); }
   });
   // One gentle sweep the first time it comes into view, so people know it moves.
-  if (!reduce) new IntersectionObserver(([en], io) => {
+  if (!reduce && !matchMedia('(max-width: 760px)').matches) new IntersectionObserver(([en], io) => {
     if (!en.isIntersecting) return; io.disconnect();
     ba.classList.add('hint'); set(18); setTimeout(() => set(78), 900); setTimeout(() => { set(50); setTimeout(() => ba.classList.remove('hint'), 900); }, 1800);
   }, { threshold: 0.6 }).observe(ba);

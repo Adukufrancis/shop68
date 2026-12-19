@@ -171,29 +171,73 @@ export function home(owner, deleted = false) {
   <p class="dm-note">These are demo stores. You can browse, fill a cart and go through checkout, but nothing is really ordered or paid.</p>
 </div></section>
 
-<section class="ba-sec"><div class="w">
-  <h2>From forty chats to one link</h2>
-  <p class="sub">Drag across to see the difference.</p>
+<section class="ba-sec" aria-labelledby="ba-h"><div class="w">
+  <header class="ba-head">
+    <h2 id="ba-h">From forty chats to one link</h2>
+    <p>Instead of answering the same questions in every conversation, your customers order from your store. Shop68 keeps each order, its payment and the customer's details together in one list.</p>
+  </header>
   <div class="ba" data-ba style="--x:50%">
-    <div class="ba-side before" aria-hidden="true">
-      <span class="ba-tag">Selling in chats</span>
-      <div class="chat">
-        <p class="in">How much is the indigo set?</p><p class="out">₦32,000</p>
-        <p class="in">Is it still available?? 🙏</p><p class="in">Send pictures again pls</p>
-        <p class="out">[photo] [photo] [photo]</p><p class="in">Do you deliver to Gwarinpa?</p>
-        <p class="in">Send account number</p><p class="out">0123456789 GTB</p>
-        <p class="in">I've paid, check</p><p class="in">Hello?</p><p class="in">Hellooo</p>
+    <div class="ba-side before">
+      <span class="ba-tag"><i></i>Selling in chats</span>
+      <div class="wa-win" aria-label="Example WhatsApp conversation">
+        <div class="wa-top"><span class="wa-av">AO</span><b>Adaeze O.</b><small>last seen today at 4:12 pm</small></div>
+        <div class="wa-msgs">
+          <span class="wa-day">Today</span>
+          <p class="in">Good afternoon. How much is the indigo fabric?<time>2:14 pm</time></p>
+          <p class="out">₦12,500 for 2 yards ma<time>2:31 pm ✓✓</time></p>
+          <p class="in">Is it still available?<time>2:33 pm</time></p>
+          <p class="in">Pls send the pictures again<time>2:33 pm</time></p>
+          <p class="out pic"><img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy"><img src="/static/hero/lagoon-stripe.jpg" alt="" width="480" height="600" loading="lazy"><time>2:40 pm ✓✓</time></p>
+          <p class="in">Do you deliver to Gwarinpa? How much?<time>2:52 pm</time></p>
+          <p class="out">Yes, ₦3,000<time>3:20 pm ✓✓</time></p>
+          <p class="in">Ok I'll take 2. Send account number<time>3:21 pm</time></p>
+          <p class="out">GTBank 0123456789, Kemi's Adire<time>3:45 pm ✓✓</time></p>
+          <p class="in">I've paid. Pls check<time>3:58 pm</time></p>
+          <p class="in">Hello?<time>4:40 pm</time></p>
+        </div>
+      </div>
+      <div class="wa-list" aria-hidden="true">
+        <b class="wa-lh">Chats</b>
+        <span><i>CN</i><b>Chinedu</b><em>Is the indigo one still available?</em><u>3</u></span>
+        <span><i>TA</i><b>Tola A.</b><em>How much is delivery to Lugbe?</em><u>2</u></span>
+        <span><i>+2</i><b>+234 81 ••• 2290</b><em>Send account number</em><u>1</u></span>
+        <span><i>BI</i><b>Bisi</b><em>I sent the money since morning</em><u>4</u></span>
+        <span><i>FK</i><b>Funke K.</b><em>Pls send pictures again</em><u>2</u></span>
       </div>
     </div>
-    <div class="ba-side after" aria-hidden="true">
-      <span class="ba-tag">Selling on Shop68</span>
-      <div class="mini-store">
-        <div class="ms-top"><b>Adire House</b><span>shop68.ng/demofashion</span></div>
-        <div class="ms-grid"><i class="m-pic p1"></i><i class="m-pic p2"></i><i class="m-pic p3"></i><i class="m-pic p4"></i></div>
-        <div class="ms-order"><span>Order #KQ5C8N</span><b>₦41,500 · Paid with Paystack</b><span>Delivery to Gwarinpa, Tuesday</span></div>
+    <div class="ba-side after">
+      <span class="ba-tag"><i></i>Selling on Shop68</span>
+      <div class="so-list" aria-hidden="true">
+        <b class="so-lh">Orders</b>
+        <span><b>#KQ5C8N</b><em>Adaeze O.</em><i class="p-paid">Paid</i></span>
+        <span><b>#KQ5C9A</b><em>Chinedu N.</em><i class="p-claim">Says paid</i></span>
+        <span><b>#KQ5CB2</b><em>Tola A.</em><i class="p-new">Unpaid</i></span>
+        <span><b>#KQ5CC7</b><em>Bisi O.</em><i class="p-paid">Paid</i></span>
+        <span><b>#KQ5CD4</b><em>Funke K.</em><i class="p-paid">Paid</i></span>
+      </div>
+      <div class="so-order" aria-label="Example Shop68 order">
+        <div class="so-top"><b>Order #KQ5C8N</b><span class="pill-s">New</span><span class="pill-p">Paid</span></div>
+        <div class="so-item"><img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy"><span><b>Olókun indigo circles</b><small>2 yards · 2 × ₦12,500</small></span><em>₦25,000</em></div>
+        <dl class="so-sum">
+          <div><dt>Delivery to Gwarinpa</dt><dd>₦3,000</dd></div>
+          <div class="tot"><dt>Total</dt><dd>₦28,000</dd></div>
+        </dl>
+        <dl class="so-info">
+          <div><dt>Payment</dt><dd>Card · Paystack</dd></div>
+          <div><dt>Deliver on</dt><dd>Tuesday</dd></div>
+          <div><dt>Customer</dt><dd>Adaeze Okafor</dd></div>
+          <div><dt>Phone</dt><dd>0803 ••• 4412</dd></div>
+          <div><dt>Address</dt><dd>14 Kafe Close, Gwarinpa</dd></div>
+        </dl>
+        <div class="so-acts"><span class="b1">Confirm</span><span class="b2">WhatsApp customer</span></div>
       </div>
     </div>
-    <div class="ba-handle" role="slider" tabindex="0" aria-label="Compare selling in chats with selling on Shop68" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span>‹ ›</span></div>
+    <div class="ba-handle" role="slider" tabindex="0" aria-label="Compare selling in chats with selling on Shop68" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+  </div>
+  <p class="ba-hint">Drag the handle, or use the arrow keys, to compare.</p>
+  <div class="ba-diff">
+    <ul class="d-wa"><li>The same questions in every chat</li><li>Transfers checked by scrolling your bank app</li><li>Orders spread across conversations</li></ul>
+    <ul class="d-so"><li>Product, price and stock on the page</li><li>Every order in one list, with its payment status</li><li>Delivery area, day and address on the order</li></ul>
   </div>
 </div></section>
 
