@@ -37,7 +37,7 @@ export function home(owner, deleted = false) {
 <section class="hero"><div class="w hero-grid">
   <div class="copy">
     <h1>Run your whole business from one link.</h1>
-    <p class="lead">Sell products, take food orders or salon bookings, get paid by card, transfer or on delivery, set delivery fees by area, and let an assistant answer WhatsApp. All from your phone.</p>
+    <p class="lead">Sell products, take food orders or salon bookings, get paid by card, transfer or on delivery, set delivery fees by area, and let an assistant answer WhatsApp (Pro). All from your phone.</p>
     <div class="cta"><a class="btn accent" href="/signup" data-magnet>Start your store free</a><a class="btn line" href="#demos">Try a demo store</a></div>
     <ul class="facts"><li>Prices in naira</li><li>Paystack, transfer or cash</li><li>Ready in 10 minutes</li></ul>
   </div>
@@ -48,17 +48,17 @@ export function home(owner, deleted = false) {
   <h2>Everything a small business needs to sell, in one place</h2>
   <ul class="suite-grid">
     <li><b>Online store</b><span>Your link, your colours, products with photos, stock that counts down.</span></li>
-    <li><b>Payments</b><span>Paystack card, transfer and USSD, bank transfer or pay on delivery.</span></li>
+    <li><b>Payments</b><span>Bank transfer or pay on delivery on every plan. Paystack card, transfer and USSD with Pro.</span></li>
     <li><b>Orders and bookings</b><span>Every order or appointment in one list, with what to do next.</span></li>
     <li><b>Delivery</b><span>Your areas and fees, free delivery from an amount, cut-off times for food.</span></li>
-    <li><b>WhatsApp assistant</b><span>Answers prices, stock and delivery questions day and night.</span></li>
+    <li><b>WhatsApp assistant <em class="pro-t">Pro</em></b><span>Answers prices, stock and delivery questions day and night.</span></li>
     <li><b>Customers and sales</b><span>Who buys, how much and how often, with email alerts for new orders.</span></li>
   </ul>
 </div></section>
 
 <section class="demos" id="demos"><div class="w">
-  <h2>Try a real store</h2>
-  <p class="sub">Three demo stores. Browse, fill a cart and check out: nothing is really ordered.</p>
+  <h2>Explore our demo stores</h2>
+  <p class="sub">Three example stores built with Shop68. Browse, fill a cart and try checkout. They're demos, so nothing is really ordered or paid.</p>
   <div class="demo-cards">
     <a class="dcard t-chalk" href="/demofashion"><span class="dc-pic" style="background-image:url('/static/demo/fashion.svg')"></span><b>Adire House</b><span>Clothes and bags · products, sizes, sale prices</span><em>Open the store</em></a>
     <a class="dcard t-lagoon" href="/demokitchen"><span class="dc-pic" style="background-image:url('/static/demo/kitchen.svg')"></span><b>Mama T Kitchen</b><span>Food · menu, delivery days, area fees</span><em>Open the store</em></a>
@@ -319,6 +319,7 @@ export function themes() {
       <p class="tp-l">On a</p>
       <div class="tp-stores">${[['demofashion', 'Fashion store'], ['demokitchen', 'Food store'], ['demosalon', 'Salon']].map(([s2, n], i) => `<button type="button" aria-pressed="${i === 0}" data-tp-store="${s2}">${n}</button>`).join('')}</div>
       <a class="btn accent" href="/signup?theme=adire" data-tp-use>Use Adire</a>
+      <p class="tp-hint">The preview is a real store: scroll it, tap products, add to cart.</p>
     </div>
     <div class="tp-view">
       <div class="tp-browser"><div class="tp-bar"><i></i><i></i><i></i><span data-tp-url>shop68.ng/demofashion</span></div><div class="tp-frame"><iframe src="/demofashion?theme=adire&embed=1" title="Theme preview, computer" data-tp-desk></iframe></div></div>
