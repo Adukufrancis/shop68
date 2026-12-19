@@ -134,14 +134,41 @@ export function home(owner, deleted = false) {
   </div>
 </div></section>
 
-<section class="demos" id="demos"><div class="w">
-  <h2>Explore our demo stores</h2>
-  <p class="sub">Three example stores built with Shop68. Browse, fill a cart and try checkout. They're demos, so nothing is really ordered or paid.</p>
-  <div class="demo-cards">
-    <a class="dcard t-chalk" href="/demofashion"><span class="dc-pic" style="background-image:url('/static/demo/fashion.svg')"></span><b>Adire House</b><span>Clothes and bags · products, sizes, sale prices</span><em>Open the store</em></a>
-    <a class="dcard t-lagoon" href="/demokitchen"><span class="dc-pic" style="background-image:url('/static/demo/kitchen.svg')"></span><b>Mama T Kitchen</b><span>Food · menu, delivery days, area fees</span><em>Open the store</em></a>
-    <a class="dcard t-oxblood" href="/demosalon"><span class="dc-pic" style="background-image:url('/static/demo/salon.svg')"></span><b>Glow by Ifeoma</b><span>Salon · services, free times, deposits</span><em>Open the store</em></a>
+<section class="demos" id="demos" aria-labelledby="demos-h"><div class="w">
+  <header class="dm-head">
+    <h2 id="demos-h">See what your business could look like.</h2>
+    <p>Explore real examples of what you can build with Shop68. From products and food orders to service bookings, everything starts with one simple link.</p>
+  </header>
+  <div class="dm-list">
+    <article class="dm dm-fashion">
+      <a class="dm-shot" href="/demofashion" tabindex="-1" aria-hidden="true"><span class="dm-bar"><i></i><i></i><i></i><em>shop68.ng/demofashion</em></span><img src="/static/demo/shot-fashion.jpg" alt="" width="960" height="720" loading="lazy" decoding="async"></a>
+      <div class="dm-txt">
+        <span class="dm-cat">Fashion</span>
+        <h3>Adire House</h3>
+        <p>Hand-dyed adire made into everyday clothes, with sizes, sale prices and stock that counts down.</p>
+        <a class="dm-go" href="/demofashion">Explore store<span class="sr"> – Adire House</span></a>
+      </div>
+    </article>
+    <article class="dm dm-kitchen">
+      <a class="dm-shot" href="/demokitchen" tabindex="-1" aria-hidden="true"><span class="dm-bar"><i></i><i></i><i></i><em>shop68.ng/demokitchen</em></span><img src="/static/demo/shot-kitchen.jpg" alt="" width="960" height="720" loading="lazy" decoding="async"></a>
+      <div class="dm-txt">
+        <span class="dm-cat">Food</span>
+        <h3>Mama T Kitchen</h3>
+        <p>Home-style Nigerian food with a menu, delivery areas and fees, and an order-by-6pm cut-off.</p>
+        <a class="dm-go" href="/demokitchen">Explore store<span class="sr"> – Mama T Kitchen</span></a>
+      </div>
+    </article>
+    <article class="dm dm-salon">
+      <a class="dm-shot" href="/demosalon" tabindex="-1" aria-hidden="true"><span class="dm-bar"><i></i><i></i><i></i><em>shop68.ng/demosalon</em></span><img src="/static/demo/shot-salon.jpg" alt="" width="960" height="720" loading="lazy" decoding="async"></a>
+      <div class="dm-txt">
+        <span class="dm-cat">Salon</span>
+        <h3>Glow by Ifeoma</h3>
+        <p>Braids, locs and wigs in Garki. Customers choose a service and a free time, then pay a deposit.</p>
+        <a class="dm-go" href="/demosalon">Explore store<span class="sr"> – Glow by Ifeoma</span></a>
+      </div>
+    </article>
   </div>
+  <p class="dm-note">These are demo stores. You can browse, fill a cart and go through checkout, but nothing is really ordered or paid.</p>
 </div></section>
 
 <section class="ba-sec"><div class="w">
