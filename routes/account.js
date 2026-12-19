@@ -29,8 +29,9 @@ export function mountAccount(app, { db, h, secret, now, host, send, setSession }
     const ph = L.phone(req.body.phone);
     if (!ph) return res.status(400).send(Site.forgot({ error: 'Enter the phone number you signed up with.', v: req.body }));
     if (!limit(req.ip)) return res.status(429).send(Site.forgot({ error: 'Too many tries. Wait a few minutes and try again.', v: req.body }));
-    const o = await db.one('SELECT id, name, email FROM owners WHERE phone = $1', [ph]);
-    if (o && L.emailOk(o.email)) {
+    const o = await db.one('SELECT id, name, email, email_verified FROM owners WHERE phone = $1', [ph]);
+    // Codes go only to a confirmed email once email is switched on, so a mistyped address can't receive them.
+    if (o && L.emailOk(o.email) && (o.email_verified || !process.env.RESEND_API_KEY)) {
       const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
       await db.q('UPDATE resets SET used = true WHERE owner_id = $1 AND NOT used', [o.id]);
       await db.q('INSERT INTO resets (owner_id, token_hash, expires_at) VALUES ($1, $2, $3)', [o.id, codeHash(o.id, code), new Date(+now() + CODE_MINUTES * 60000)]);
@@ -70,5 +71,29 @@ export function mountAccount(app, { db, h, secret, now, host, send, setSession }
     await setPassword(res, r.owner_id, r.id, req.body.password);
   }));
 
-  return { makeLink };
+  // ---- confirming an email address: a signed link, valid only while the email is unchanged.
+  const mailOn = () => Boolean(process.env.RESEND_API_KEY);
+  const verifyToken = (id, email) => crypto.createHmac('sha256', secret).update(`verify|${id}|${email}`).digest('base64url').slice(0, 32);
+  const resendLimit = L.limiter(4, 60 * 60000);
+  /** Email the owner a link to confirm their address. Call after sign-up or when the email changes. */
+  async function sendVerify(req, owner) {
+    if (!L.emailOk(owner.email)) return;
+    const link = `${host(req)}/verify-email?o=${owner.id}&t=${verifyToken(owner.id, owner.email)}`;
+    await send({ to: owner.email, subject: 'Confirm your email for Shop68', lines: [`Hello ${String(owner.name || '').split(' ')[0]},`, 'Tap the button to confirm this is your email. We use it for new-order alerts and to help you if you forget your password.'], link: { text: 'Confirm my email', href: link } });
+  }
+  app.get('/verify-email', h(async (req, res) => {
+    const id = parseInt(req.query.o, 10), o = id && await db.one('SELECT id, email FROM owners WHERE id = $1', [id]);
+    const ok = o && L.emailOk(o.email) && String(req.query.t || '') === verifyToken(o.id, o.email);
+    if (ok) await db.q('UPDATE owners SET email_verified = true WHERE id = $1', [o.id]);
+    const msg = ok ? 'Your email is confirmed. Thank you!' : 'That link has expired or the email has changed. Send a new one from your dashboard.';
+    res.redirect(req.owner ? `/admin?${ok ? 'msg' : 'err'}=${encodeURIComponent(msg)}` : `/login?${ok ? 'confirmed=1' : 'expired=1'}`);
+  }));
+  app.post('/admin/verify/resend', h(async (req, res) => {
+    if (!req.owner) return res.redirect('/login');
+    if (!resendLimit(req.owner.id)) return res.redirect('/admin?err=' + encodeURIComponent('We have sent a few already. Check your spam folder, or try again in an hour.'));
+    await sendVerify(req, req.owner);
+    res.redirect('/admin?msg=' + encodeURIComponent(`We sent a new link to ${req.owner.email}.`));
+  }));
+
+  return { makeLink, sendVerify, mailOn };
 }

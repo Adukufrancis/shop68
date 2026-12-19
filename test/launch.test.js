@@ -70,8 +70,9 @@ test('forgot password: emailed code, limited tries, old sessions signed out', as
   const old = await signup('08031230000', 'ngozistyles', { email: 'ngozi@example.com' });
   assert.equal((await old.get('/admin')).status, 200);
   // Unknown numbers get the same answer and no email.
+  const sent = mails.length;
   let r = await browser().post('/forgot', { phone: '08039999999' });
-  assert.match(r.location, /^\/reset\?phone=/); assert.equal(mails.length, 0);
+  assert.match(r.location, /^\/reset\?phone=/); assert.equal(mails.length, sent);
   r = await browser().post('/forgot', { phone: '0803 123 0000' });
   assert.match(r.location, /^\/reset\?phone=2348031230000/);
   assert.equal(mails.at(-1).to, 'ngozi@example.com');
@@ -310,4 +311,72 @@ test('create your store: account, business, personalise, payments, first item, l
   assert.equal(item.price_kobo, 2500000); assert.equal(item.description, 'Serves 12.');
   assert.equal((await db.q('SELECT * FROM delivery_areas WHERE business_id = $1', [b.id])).length, 2);
   assert.match((await browser().get('/bolabakes')).text, /Bola Bakes/);
+});
+
+test('delete account: needs the store link and password, then removes everything', async () => {
+  const o = await signup('08037770000', 'goneshop');
+  const b = await db.one("SELECT id FROM businesses WHERE slug = 'goneshop'");
+  await o.post('/admin/catalog/new', { name: 'Thing', price: '1000', available: 'on' });
+  assert.match((await o.get('/admin/settings')).text, /Delete my store and account/);
+  let r = await o.post('/admin/account/delete', { confirm: 'wrong', password: 'password123' });
+  assert.match(decodeURIComponent(r.location), /type your store link exactly/);
+  r = await o.post('/admin/account/delete', { confirm: 'goneshop', password: 'nope-nope' });
+  assert.match(decodeURIComponent(r.location), /password is not right/);
+  assert.ok(await db.one('SELECT id FROM businesses WHERE id = $1', [b.id]), 'still there after wrong tries');
+  r = await o.post('/admin/account/delete', { confirm: 'GoneShop ', password: 'password123' });
+  assert.equal(r.location, '/?deleted=1');
+  assert.equal(await db.one('SELECT id FROM businesses WHERE id = $1', [b.id]), null);
+  assert.equal((await db.one('SELECT COUNT(*)::int AS n FROM items WHERE business_id = $1', [b.id])).n, 0);
+  assert.equal(await db.one("SELECT id FROM owners WHERE phone = '2348037770000'"), null);
+  assert.equal((await browser().get('/goneshop')).status, 404);
+  assert.equal((await o.get('/admin')).location, '/login', 'signed out');
+  assert.match((await browser().get('/?deleted=1')).text, /have been deleted/);
+  // The phone number can sign up again.
+  await signup('08037770000', 'goneshop2');
+});
+
+test('email confirmation: link on sign-up, banner until confirmed, re-confirm after a change', async () => {
+  process.env.RESEND_API_KEY = 're_test';
+  try {
+    const o = await signup('08038880000', 'confirmme', { email: 'kunle@example.com' });
+    const m = mails.findLast((x) => x.to === 'kunle@example.com');
+    assert.match(m.subject, /Confirm your email/);
+    assert.match((await o.get('/admin/catalog')).text, /Confirm your email: we sent a link to/);
+    // Reset codes wait for a confirmed email.
+    const before = mails.length;
+    await browser().post('/forgot', { phone: '08038880000' }, { 'x-forwarded-for': '10.7.7.7' });
+    assert.equal(mails.length, before, 'no code to an unconfirmed email');
+    const path = new URL(m.link.href).pathname + new URL(m.link.href).search;
+    assert.match((await o.get(path.replace(/t=[^&]+/, 't=forged'))).location, /err=/);
+    assert.match(decodeURIComponent((await o.get(path)).location), /email is confirmed/);
+    assert.equal((await db.one("SELECT email_verified FROM owners WHERE phone = '2348038880000'")).email_verified, true);
+    assert.doesNotMatch((await o.get('/admin/catalog')).text, /Confirm your email: we sent/);
+    await browser().post('/forgot', { phone: '08038880000' }, { 'x-forwarded-for': '10.7.7.7' });
+    assert.equal(mails.length, before + 1, 'confirmed: the code is sent');
+    // Changing the email needs a new confirmation; the old link no longer works.
+    await o.post('/admin/settings', { name: 'confirmme', published: 'on', email: 'kunle.new@example.com', alerts: 'on', open1: 'on', from1: '09:00', to1: '18:00' });
+    assert.equal((await db.one("SELECT email_verified FROM owners WHERE phone = '2348038880000'")).email_verified, false);
+    assert.equal(mails.at(-1).to, 'kunle.new@example.com');
+    assert.match((await o.get(path)).location, /err=/);
+    assert.match((await browser().get('/verify-email?o=1&t=x')).location, /login\?expired=1/);
+  } finally { delete process.env.RESEND_API_KEY; }
+});
+
+test('demo stores match the home page: Gwarinpa ₦3,000, salon open till 7pm with deposits, Paystack shown', async () => {
+  const home = (await browser().get('/')).text;
+  assert.match(home, /Gwarinpa is ₦3,000/);
+  const fashion = (await browser().get('/demofashion')).text;
+  assert.match(fashion, /Gwarinpa<\/span><b>₦3,000/);
+  const salon = await db.one("SELECT hours, deposit_pct, demo_v FROM businesses WHERE slug = 'demosalon'");
+  assert.ok(salon.hours.slice(1).every((h) => h.close === '19:00'), 'Monday to Saturday close at 7pm');
+  assert.equal(salon.deposit_pct, 20);
+  const book = (await browser().get('/demosalon/book?s=' + (await db.one("SELECT s.id FROM services s JOIN businesses b ON b.id = s.business_id WHERE b.slug = 'demosalon' LIMIT 1")).id)).text;
+  assert.match(book, /deposit/i);
+  assert.match((await browser().get('/demokitchen/checkout')).text, /value="online"/);
+  assert.doesNotMatch((await browser().get('/demofashion?embed=1')).text, /Demo store\./, 'no demo bar inside the home page phones');
+  // Old demo stores are rebuilt when the demo content changes.
+  await db.q("UPDATE businesses SET demo_v = 1, name = 'Old name' WHERE slug = 'demokitchen'");
+  const { ensureDemos } = await import('../demo.js');
+  await ensureDemos(db);
+  assert.equal((await db.one("SELECT name FROM businesses WHERE slug = 'demokitchen'")).name, 'Mama T Kitchen');
 });

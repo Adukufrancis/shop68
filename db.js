@@ -177,6 +177,7 @@ CREATE INDEX IF NOT EXISTS wa_messages_chat ON wa_messages (chat_id, at);
 ALTER TABLE owners ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
 ALTER TABLE owners ADD COLUMN IF NOT EXISTS alerts BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE owners ADD COLUMN IF NOT EXISTS session_v INT NOT NULL DEFAULT 0;
+ALTER TABLE owners ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS resets (
   id SERIAL PRIMARY KEY,
   owner_id INT NOT NULL REFERENCES owners(id) ON DELETE CASCADE,
@@ -193,7 +194,8 @@ ALTER TABLE businesses ADD COLUMN IF NOT EXISTS suspended BOOLEAN NOT NULL DEFAU
 ALTER TABLE businesses ADD COLUMN IF NOT EXISTS free_delivery_kobo INT;
 ALTER TABLE businesses ADD COLUMN IF NOT EXISTS domain TEXT NOT NULL DEFAULT '';          -- Business plan: the owner's own domain
 CREATE UNIQUE INDEX IF NOT EXISTS businesses_domain ON businesses (domain) WHERE domain <> '';
-ALTER TABLE businesses ADD COLUMN IF NOT EXISTS demo BOOLEAN NOT NULL DEFAULT false;      -- Shop68's example stores: browse, no real orders
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS demo BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS demo_v INT NOT NULL DEFAULT 0;      -- Shop68's example stores: browse, no real orders
 ALTER TABLE businesses ADD COLUMN IF NOT EXISTS onboarded BOOLEAN NOT NULL DEFAULT true;  -- new stores start false and get the set-up guide   -- orders from this subtotal deliver free; null: never
 CREATE TABLE IF NOT EXISTS plan_payments (
   id SERIAL PRIMARY KEY,

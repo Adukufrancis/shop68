@@ -34,7 +34,9 @@ export function shell({ owner, biz, active, title, body, msg, err, actions = '',
     ['star', '/admin/plan', isPro(biz, now) ? `Plan: ${planName(biz, now)}` : 'Plan'],
   ];
   const left = daysLeft(biz, now);
+  const unverified = process.env.RESEND_API_KEY && owner.email && !owner.email_verified;
   const banner = biz.suspended ? '<p class="banner bad">Your store is paused by Shop68, so customers can\'t see it. Message Shop68 support to sort it out.</p>'
+    : unverified ? `<div class="banner verify"><span>Confirm your email: we sent a link to <b>${esc(owner.email)}</b>. It turns on order alerts and password help.</span><form method="post" action="/admin/verify/resend"><button class="btn ghost sm">Send again</button></form></div>`
     : left && left <= 5 && active !== '/admin/plan' ? `<p class="banner">Pro ends in ${left} day${left > 1 ? 's' : ''}. <a href="/admin/plan">Renew</a> to keep Paystack and the WhatsApp assistant.</p>` : '';
   const link = `${host}/${biz.slug}`;
   return page({
@@ -311,12 +313,21 @@ ${isBusiness(biz) ? `<section class="card stack"><h2>Your own domain</h2>
   <ol class="muted small steps-l"><li>Buy the domain from any seller (Whogohost, Qservers, Namecheap…).</li><li>In its DNS settings, point <b>www</b> with a CNAME record to <b>${esc(host.replace(/^https?:\/\//, ''))}</b>.</li><li>Save it here, then message Shop68 support. We switch it on and add the padlock (https), usually the same day.</li></ol>
 </section>` : ''}
 <section class="card stack"><h2>Your account</h2>
-  <label>Email <input name="email" type="email" value="${esc(owner.email)}" maxlength="120" autocomplete="email" placeholder="you@example.com"><small>For new-order alerts and to reset your password. Shop68 never shares it.</small></label>
+  <label>Email <input name="email" type="email" value="${esc(owner.email)}" maxlength="120" autocomplete="email" placeholder="you@example.com"><small>${owner.email && owner.email_verified ? '✓ Confirmed. ' : owner.email && process.env.RESEND_API_KEY ? 'Not confirmed yet: check your inbox. ' : ''}For new-order alerts and to reset your password. Shop68 never shares it.</small></label>
   <label class="check"><input type="checkbox" name="alerts" ${owner.alerts ? 'checked' : ''}> Email me when a new ${modeWords(biz.mode).sale} comes in</label>
   <p class="muted small">Log in with ${esc(phoneShown(owner.phone))}. Forgot your password? Log out and use “Forgot password” on the login page.</p>
 </section>
 <div class="save-bar"><button class="btn">Save settings</button></div>
-</form>`,
+</form>
+<section class="card danger-zone"><h2>Delete account</h2>
+  <p>This deletes your store, products, photos, orders, bookings, customers and WhatsApp chats for good. Your store link stops working at once. This can't be undone${isPro(biz) ? ', and Pro or Business time you have left is not refunded' : ''}.</p>
+  <details><summary class="btn ghost danger">Delete my store and account</summary>
+  <form method="post" action="/admin/account/delete" class="stack del-form">
+    <label>Type your store link to confirm: <b>${esc(biz.slug)}</b><input name="confirm" required autocomplete="off" spellcheck="false" placeholder="${esc(biz.slug)}"></label>
+    <label>Your password <input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn danger-solid" data-confirm="Delete ${esc(biz.name)} and everything in it? This can't be undone.">Delete everything for good</button>
+  </form></details>
+</section>`,
   });
 }
 

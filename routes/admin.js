@@ -265,6 +265,19 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
     go(res, '/admin/payments', 'Payments saved.');
   }));
 
+  // ---------------------------------------------------------------- delete account
+  // Needs the store link typed out and the password. Deleting the owner removes the store and everything under it.
+  app.post('/admin/account/delete', mustOwn, h(async (req, res) => {
+    const b = req.biz, v = req.body;
+    if (b.demo) return go(res, '/admin/settings', null, 'Demo stores cannot be deleted.');
+    if (String(v.confirm || '').trim().toLowerCase() !== b.slug) return go(res, '/admin/settings', null, `To delete, type your store link exactly: ${b.slug}`);
+    const o = await db.one('SELECT pass_hash FROM owners WHERE id = $1', [req.owner.id]);
+    if (!o || !L.checkPassword(String(v.password || ''), o.pass_hash)) return go(res, '/admin/settings', null, 'That password is not right. Nothing was deleted.');
+    await db.q('DELETE FROM owners WHERE id = $1', [req.owner.id]);
+    res.clearCookie('s68', { path: '/' });
+    res.redirect('/?deleted=1');
+  }));
+
   // ---------------------------------------------------------------- settings
   app.get('/admin/settings', mustOwn, (req, res) => res.send(A.settings(ctx(req))));
   app.post('/admin/settings', mustOwn, h(async (req, res) => {
@@ -279,7 +292,9 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
     if (hours.includes('bad')) return go(res, '/admin/settings', null, 'Each open day needs a closing time after its opening time.');
     const email = String(v.email || '').trim().toLowerCase();
     if (email && !L.emailOk(email)) return go(res, '/admin/settings', null, 'That email address does not look right.');
-    await db.q('UPDATE owners SET email = $2, alerts = $3 WHERE id = $1', [req.owner.id, email, v.alerts === 'on']);
+    const changed = email !== (req.owner.email || '');
+    await db.q('UPDATE owners SET email = $2, alerts = $3, email_verified = CASE WHEN $4 THEN false ELSE email_verified END WHERE id = $1', [req.owner.id, email, v.alerts === 'on', changed]);
+    if (changed && email) await app.locals.sendVerify(req, { ...req.owner, email });
     if (isBusiness(b, now()) && v.domain !== undefined) {
       const domain = String(v.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
       if (domain && !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) return go(res, '/admin/settings', null, 'Type your domain like adirehouse.com.ng, without https:// or slashes.');

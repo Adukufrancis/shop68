@@ -1,21 +1,5 @@
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Exploded view: phones start stacked, burst apart, then spread a little more as you scroll past.
-const phones = document.querySelector('[data-explode]');
-if (phones && !reduce) {
-  phones.classList.add('stacked');
-  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => phones.classList.remove('stacked'), 250)));
-  let ticking = false;
-  addEventListener('scroll', () => {
-    if (ticking) return; ticking = true;
-    requestAnimationFrame(() => {
-      const r = phones.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, -r.top / (r.height * 0.8)));
-      phones.style.setProperty('--spread', p.toFixed(3)); ticking = false;
-    });
-  }, { passive: true });
-}
-
 // Before / after slider: drag, tap or use the arrow keys.
 const ba = document.querySelector('[data-ba]');
 if (ba) {
@@ -87,3 +71,24 @@ document.querySelectorAll('[data-sample]').forEach((b) => b.addEventListener('cl
     f.src = url; const full = f.closest('.tcard').querySelector('[data-full]'); if (full) full.href = url;
   });
 }));
+
+// Theme gallery: the big preview switches the real store to the theme you pick.
+const tp = document.querySelector('[data-tp]');
+if (tp) {
+  let theme = 'adire', store = 'demofashion';
+  const desk = tp.querySelector('[data-tp-desk]'), mob = tp.querySelector('[data-tp-mob]'), use = tp.querySelector('[data-tp-use]'), url = tp.querySelector('[data-tp-url]');
+  const names = Object.fromEntries([...tp.querySelectorAll('[data-tp-theme]')].map((b) => [b.dataset.tpTheme, b.querySelector('b').textContent]));
+  const show = () => {
+    const src = `/${store}?theme=${theme}&embed=1`;
+    tp.classList.add('swap');
+    setTimeout(() => { desk.src = src; mob.src = src; }, 180);
+    use.href = `/signup?theme=${theme}`; use.textContent = `Use ${names[theme]}`; url.textContent = `shop68.ng/${store}`;
+  };
+  [desk, mob].forEach((f) => f.addEventListener('load', () => tp.classList.remove('swap')));
+  tp.querySelectorAll('[data-tp-theme]').forEach((b) => b.addEventListener('click', () => {
+    tp.querySelectorAll('[data-tp-theme]').forEach((x) => x.setAttribute('aria-checked', x === b)); theme = b.dataset.tpTheme; show();
+  }));
+  tp.querySelectorAll('[data-tp-store]').forEach((b) => b.addEventListener('click', () => {
+    tp.querySelectorAll('[data-tp-store]').forEach((x) => x.setAttribute('aria-pressed', x === b)); store = b.dataset.tpStore; show();
+  }));
+}

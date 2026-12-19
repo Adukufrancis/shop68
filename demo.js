@@ -58,7 +58,10 @@ function hair(seed, hairC, bg) {
 const svg = (inner) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${inner}</svg>`);
 
 const hours = (o, c, sat = ['10:00', '16:00'], sun = null) => JSON.stringify([sun, ...Array(5).fill({ open: o, close: c }), sat ? { open: sat[0], close: sat[1] } : null]);
-const AREAS = [['Wuse 2', 1500], ['Garki', 1500], ['Maitama', 2000], ['Gwarinpa', 2500], ['Lugbe', 3000], ['Kubwa', 3500]];
+// Kept in step with the examples on the home page (e.g. Gwarinpa ₦3,000). Change both together.
+const AREAS = [['Wuse 2', 1500], ['Garki', 1500], ['Maitama', 2000], ['Gwarinpa', 3000], ['Lugbe', 3000], ['Kubwa', 3500]];
+/** Raise this when the demo content changes: older demo stores are rebuilt on the next start. */
+export const DEMO_VERSION = 2;
 
 const STORES = [
   {
@@ -99,7 +102,7 @@ const STORES = [
     slug: 'demosalon', name: 'Glow by Ifeoma', mode: 'bookings', theme: 'oxblood', hero: 'split',
     headline: 'Braids that last.', tagline: 'Knotless, locs and wigs in Garki. Book your chair in a minute.',
     about: 'Six chairs, ten years and a lot of patience. This is a demo store made by Shop68 to show how bookings work.',
-    address: '22 Ahmadu Bello Way, Garki, Abuja', hoursJ: hours('09:00', '19:00', ['09:00', '17:00']), cover: ['hair', '#1b1210', '#e8b9a0'], capacity: 3,
+    address: '22 Ahmadu Bello Way, Garki, Abuja', hoursJ: hours('09:00', '19:00', ['09:00', '19:00']), cover: ['hair', '#1b1210', '#e8b9a0'], capacity: 3, deposit: 20,
     items: [
       ['Knotless braids (medium)', 18000, 240, 'Hair included. Wash and blow-dry before we start.', ['hair', '#1b1210', '#f1c9b3']],
       ['Cornrows', 6000, 90, 'Straight back or simple designs.', ['hair', '#2a1a12', '#d8a58c']],
@@ -123,13 +126,17 @@ export function picture(spec, seed) {
 /** Make any example store that doesn't exist yet. Safe to run on every start. */
 export async function ensureDemos(db) {
   for (const [n, s] of STORES.entries()) {
-    if (await db.one('SELECT id FROM businesses WHERE slug = $1', [s.slug])) continue;
+    const have = await db.one('SELECT id, demo, demo_v FROM businesses WHERE slug = $1', [s.slug]);
+    if (have && (!have.demo || have.demo_v === DEMO_VERSION)) continue;   // up to date (or a real store already has the link)
+    if (have) await db.q('DELETE FROM businesses WHERE id = $1', [have.id]);
     await db.tx(async (t) => {
       const o = await t.one(`INSERT INTO owners (phone, name, pass_hash) VALUES ($1, 'Shop68 demo', $2) ON CONFLICT (phone) DO UPDATE SET name = owners.name RETURNING id`,
         [`demo${n + 1}`, L.hashPassword(crypto.randomBytes(24).toString('hex'))]);
-      const b = await t.one(`INSERT INTO businesses (owner_id, slug, name, mode, theme, hero, headline, tagline, about, address, hours, free_delivery_kobo, capacity, pay_delivery, pay_transfer, bank_name, bank_account_name, bank_account_no, demo, onboarded)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true,true,'Demo Bank',$3,'0000000000',true,true) RETURNING id`,
-      [o.id, s.slug, s.name, s.mode, s.theme, s.hero, s.headline, s.tagline, s.about, s.address, s.hoursJ, s.free ? s.free * 100 : null, s.capacity || 1]);
+      // Demo stores show every feature, Paystack and deposits included. Checkout in a demo never reaches Paystack.
+      const b = await t.one(`INSERT INTO businesses (owner_id, slug, name, mode, theme, hero, headline, tagline, about, address, hours, free_delivery_kobo, capacity, pay_delivery, pay_transfer, bank_name, bank_account_name, bank_account_no, demo, onboarded,
+          plan, plan_until, pay_online, paystack_public, paystack_secret_enc, deposit_pct, demo_v)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true,true,'Demo Bank',$3,'0000000000',true,true,'pro','2100-01-01',true,'pk_test_demo','demo',$14,$15) RETURNING id`,
+      [o.id, s.slug, s.name, s.mode, s.theme, s.hero, s.headline, s.tagline, s.about, s.address, s.hoursJ, s.free ? s.free * 100 : null, s.capacity || 1, s.deposit || 0, DEMO_VERSION]);
       const pic = async (spec, seed) => (await t.one("INSERT INTO photos (business_id, mime, data) VALUES ($1, 'image/svg+xml', $2) RETURNING id", [b.id, picture(spec, seed)])).id;
       await t.q('UPDATE businesses SET cover_id = $2 WHERE id = $1', [b.id, await pic(s.cover, 999 + n)]);
       for (const [i, it] of s.items.entries()) {

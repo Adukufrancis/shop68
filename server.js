@@ -60,7 +60,7 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   app.use(h(async (req, res, next) => {
     // The cookie holds "<owner id>v<session version>"; a password reset raises the version and signs out old sessions.
     const [id, ver] = String(L.readSession(L.cookies(req).s68, secret) || '').split('v');
-    req.owner = /^\d+$/.test(id) ? await db.one('SELECT id, name, phone, email, alerts, session_v FROM owners WHERE id = $1 AND session_v = $2', [id, parseInt(ver, 10) || 0]) : null;
+    req.owner = /^\d+$/.test(id) ? await db.one('SELECT id, name, phone, email, email_verified, alerts, session_v FROM owners WHERE id = $1 AND session_v = $2', [id, parseInt(ver, 10) || 0]) : null;
     next();
   }));
   const setSession = (res, id, v = 0) => res.cookie('s68', L.signSession(`${id}v${v}`, secret), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 30 * 86400000, path: '/' });
@@ -72,7 +72,7 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   });
 
   // ---------------------------------------------------------------- home, sign up, log in
-  app.get('/', (req, res) => res.send(Site.home(req.owner)));
+  app.get('/', (req, res) => res.send(Site.home(req.owner, req.query.deleted === '1')));
   app.get('/signup', (req, res) => (req.owner ? res.redirect('/admin') : res.send(Site.signup({ v: { theme: req.query.theme } }))));
   app.get('/themes', (req, res) => res.send(Site.themes()));
   app.post('/signup', h(async (req, res) => {
@@ -105,13 +105,14 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
         return o.id;
       });
       setSession(res, id);
+      await app.locals.sendVerify(req, { id, name, email });
       res.redirect('/admin/welcome');
     } catch (e) {
       if (e.code !== '23505') throw e;
       return fail(/slug/.test(e.constraint || e.detail) ? `shop68.ng/${slug} is taken. Try another link.` : 'That phone number already has a store. Log in instead.');
     }
   }));
-  app.get('/login', (req, res) => (req.owner ? res.redirect('/admin') : res.send(Site.login({}))));
+  app.get('/login', (req, res) => (req.owner ? res.redirect('/admin') : res.send(Site.login({ note: req.query.confirmed ? 'Your email is confirmed. Log in to continue.' : '', error: req.query.expired ? 'That link has expired. Log in and send a new one from your dashboard.' : '' }))));
   app.post('/login', h(async (req, res) => {
     const v = req.body, ph = L.phone(v.phone);
     if (!signInLimit(req.ip)) return res.status(429).send(Site.login({ error: 'Too many tries. Wait a few minutes and try again.', v }));
@@ -139,7 +140,8 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
 
   const alerts = makeAlerts({ db, send });
   const sales = salesRules(db, { onNew: alerts }), pay = paystack(fetchImpl);
-  const { makeLink } = mountAccount(app, { db, h, secret, now, host, send, setSession });
+  const { makeLink, sendVerify } = mountAccount(app, { db, h, secret, now, host, send, setSession });
+  app.locals.sendVerify = sendVerify;
   mountHq(app, { db, h, now, host, makeLink });
   mountPlan(app, { db, h, mustOwn, now, host, pay });
   mountWelcome(app, { db, h, mustOwn, host });

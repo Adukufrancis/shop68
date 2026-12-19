@@ -306,3 +306,9 @@ input[type=color] { padding: 2px; height: 42px; cursor: pointer; }
 .wl-item small { display: block; color: var(--muted); margin-top: 2px; }
 @media (max-width: 680px) { .wl-kinds { grid-template-columns: 1fr; } .wl-steps.six span { display: none; } }
 html:has(.welcome-pg) { background: #f4f1ea; }
+/* delete account */
+.danger-zone { border: 1px solid #f3c4bf; } .danger-zone h2 { color: #b42318; } .danger-zone p { color: var(--muted); max-width: 70ch; }
+.danger-zone summary { list-style: none; cursor: pointer; display: inline-flex; } .danger-zone summary::-webkit-details-marker { display: none; }
+.btn.ghost.danger { color: #b42318; box-shadow: inset 0 0 0 1px #f0b3ad; } .btn.ghost.danger:hover { box-shadow: inset 0 0 0 1px #b42318; }
+.del-form { margin-top: 14px; max-width: 420px; } .btn.danger-solid { background: #b42318; color: #fff; }
+.banner.verify { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #eef4ff; border-color: #c4d6fb; color: #1e3a8a; } .banner.verify form { margin: 0; }

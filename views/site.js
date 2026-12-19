@@ -27,12 +27,12 @@ const salon = phone('/demosalon', 'Glow by Ifeoma', 'Salon');
 const boutique = phone('/demofashion', 'Adire House', 'Fashion');
 const kitchen = phone('/demokitchen', 'Mama T Kitchen', 'Food');
 
-export function home(owner) {
+export function home(owner, deleted = false) {
   return page({
     title: 'Shop68: an online store for your business, in naira, from your phone',
     desc: 'Sell products, take orders or bookings, and get paid by Paystack, transfer or on delivery. Built for Nigerian businesses.',
     css: ['site'], js: ['site'],
-    body: `${top(owner)}
+    body: `${top(owner)}${deleted ? '<p class="gone-note">Your store and account have been deleted. Thank you for trying Shop68.</p>' : ''}
 <main>
 <section class="hero"><div class="w hero-grid">
   <div class="copy">
@@ -41,7 +41,7 @@ export function home(owner) {
     <div class="cta"><a class="btn accent" href="/signup" data-magnet>Start your store free</a><a class="btn line" href="#demos">Try a demo store</a></div>
     <ul class="facts"><li>Prices in naira</li><li>Paystack, transfer or cash</li><li>Ready in 10 minutes</li></ul>
   </div>
-  <div class="phones" aria-label="Demo stores made with Shop68">${salon}${boutique}${kitchen}<p class="cap">Real demo stores. Tap one to try it.</p></div>
+  <div class="phones" aria-label="Demo stores made with Shop68">${salon}${boutique}${kitchen}</div>
 </div></section>
 
 <section class="suite"><div class="w">
@@ -83,7 +83,7 @@ export function home(owner) {
     <div class="ba-side after" aria-hidden="true">
       <span class="ba-tag">Selling on Shop68</span>
       <div class="mini-store">
-        <div class="ms-top"><b>Adire House</b><span>shop68.ng/adirehouse</span></div>
+        <div class="ms-top"><b>Adire House</b><span>shop68.ng/demofashion</span></div>
         <div class="ms-grid"><i class="m-pic p1"></i><i class="m-pic p2"></i><i class="m-pic p3"></i><i class="m-pic p4"></i></div>
         <div class="ms-order"><span>Order #KQ5C8N</span><b>₦41,500 · Paid with Paystack</b><span>Delivery to Gwarinpa, Tuesday</span></div>
       </div>
@@ -116,7 +116,7 @@ export function home(owner) {
       </div>
       <div class="demo d-wa" data-k="2">
         <p class="bub in">Una dey deliver to Gwarinpa?</p>
-        <p class="bub out">Yes o! ₦3,000, and same day if you order before 12pm. shop68.ng/adirehouse</p>
+        <p class="bub out">Yes o! Delivery to Gwarinpa is ₦3,000. Order here: shop68.ng/demofashion</p>
         <p class="bub in">Ordered! #KQ5C8N 🙏</p>
       </div>
       <div class="demo d-dash" data-k="3">
@@ -144,7 +144,7 @@ export function home(owner) {
 <section class="how" id="how"><div class="w">
   <h2>How it works</h2>
   <ol>
-    <li><b>Sign up with your phone number</b> and choose your link, like shop68.ng/adirehouse.</li>
+    <li><b>Create your account</b> with your email and phone number, and choose your link, like shop68.ng/adirehouse.</li>
     <li><b>Add what you sell</b> with photos and prices, and choose how customers pay.</li>
     <li><b>Share your link</b> on WhatsApp, Instagram and TikTok. Orders and bookings arrive in your dashboard.</li>
   </ol>
@@ -215,11 +215,11 @@ ${flash(error, 'err')}
   });
 }
 
-export function login({ error, v = {} }) {
+export function login({ error, note, v = {} }) {
   return auth({
     title: 'Log in', side: 'login',
     body: `<h1>Log in</h1><p class="auth-sub">Use the phone number you signed up with.</p>
-${flash(error, 'err')}
+${flash(note)}${flash(error, 'err')}
 <form method="post" action="/login" class="stack">
   <label>Phone number <span class="ph-in"><span>🇳🇬 +234</span><input name="phone" required inputmode="tel" value="${esc(v.phone)}" autocomplete="tel" placeholder="0803 123 4567" autofocus></span></label>
   <label><span class="lab-row">Password <a href="/forgot">Forgot password?</a></span>${pw('password', 'current-password')}</label>
@@ -312,11 +312,25 @@ export function themes() {
     body: `${top(null)}<main class="themes-pg"><div class="w">
   <h1>Pick a look. Make it yours.</h1>
   <p class="lead-d">Every theme works for products, food and bookings, on phones first. Change the colours, the heading font and the top of the page after you sign up, and see it change as you edit.</p>
+  <section class="tp" data-tp>
+    <div class="tp-side">
+      <p class="tp-l">Pick a theme</p>
+      <div class="tp-themes" role="radiogroup" aria-label="Theme">${Object.entries(THEMES).map(([k, t], i) => `<button type="button" role="radio" aria-checked="${i === 0}" data-tp-theme="${k}" style="--tbg:${t.bg};--tac:${t.accent}"><i></i><span><b>${esc(t.name)}</b><small>${esc(t.note)}</small></span></button>`).join('')}</div>
+      <p class="tp-l">On a</p>
+      <div class="tp-stores">${[['demofashion', 'Fashion store'], ['demokitchen', 'Food store'], ['demosalon', 'Salon']].map(([s2, n], i) => `<button type="button" aria-pressed="${i === 0}" data-tp-store="${s2}">${n}</button>`).join('')}</div>
+      <a class="btn accent" href="/signup?theme=adire" data-tp-use>Use Adire</a>
+    </div>
+    <div class="tp-view">
+      <div class="tp-browser"><div class="tp-bar"><i></i><i></i><i></i><span data-tp-url>shop68.ng/demofashion</span></div><div class="tp-frame"><iframe src="/demofashion?theme=adire&embed=1" title="Theme preview, computer" data-tp-desk></iframe></div></div>
+      <div class="tp-phone"><div class="tp-frame"><iframe src="/demofashion?theme=adire&embed=1" title="Theme preview, phone" data-tp-mob></iframe></div></div>
+    </div>
+  </section>
+  <h2 class="tp-h">All themes</h2>
   <div class="store-pick" role="tablist" aria-label="See the themes on"><span>See them on:</span>
     <button role="tab" aria-selected="true" data-sample="">Best match</button><button role="tab" aria-selected="false" data-sample="demofashion">Fashion</button><button role="tab" aria-selected="false" data-sample="demokitchen">Food</button><button role="tab" aria-selected="false" data-sample="demosalon">Salon</button>
   </div>
   <ul class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<li class="tcard">
-    <div class="tframe"><iframe src="/${SAMPLE[k]}?theme=${k}" data-theme="${k}" data-best="${SAMPLE[k]}" title="${esc(t.name)} theme preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
+    <div class="tframe"><iframe src="/${SAMPLE[k]}?theme=${k}&embed=1" data-theme="${k}" data-best="${SAMPLE[k]}" title="${esc(t.name)} theme preview" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
     <div class="tmeta"><div><h2>${esc(t.name)}</h2><p>${esc(t.note)} · ${esc(FONTS[t.font].name)}</p></div><span class="sw3"><i style="background:${t.bg}"></i><i style="background:${t.ink}"></i><i style="background:${t.accent}"></i></span></div>
     <div class="tacts"><a class="btn accent sm" href="/signup?theme=${k}">Use ${esc(t.name)}</a><a class="btn line sm" href="/${SAMPLE[k]}?theme=${k}" data-full target="_blank" rel="noopener">See it full size</a></div>
   </li>`).join('')}</ul>
