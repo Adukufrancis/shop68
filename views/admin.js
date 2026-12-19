@@ -323,9 +323,9 @@ ${isBusiness(biz) ? `<section class="card stack"><h2>Your own domain</h2>
   <p>This deletes your store, products, photos, orders, bookings, customers and WhatsApp chats for good. Your store link stops working at once. This can't be undone${isPro(biz) ? ', and Pro or Business time you have left is not refunded' : ''}.</p>
   <details><summary class="btn ghost danger">Delete my store and account</summary>
   <form method="post" action="/admin/account/delete" class="stack del-form">
-    <label>Type your store link to confirm: <b>${esc(biz.slug)}</b><input name="confirm" required autocomplete="off" spellcheck="false" placeholder="${esc(biz.slug)}"></label>
+    <label>Type your store link to confirm: <b>${esc(biz.slug)}</b><input name="confirm" required autocomplete="off" spellcheck="false" placeholder="Type it here"></label>
     <label>Your password <input name="password" type="password" required autocomplete="current-password"></label>
-    <button class="btn danger-solid" data-confirm="Delete ${esc(biz.name)} and everything in it? This can't be undone.">Delete everything for good</button>
+    <button class="btn danger-solid" data-confirm="${esc(biz.name)}, its products, orders, customers and photos will be deleted for good. You can't undo this." data-confirm-title="Delete your store?" data-confirm-yes="Delete my store">Delete everything for good</button>
   </form></details>
 </section>`,
   });

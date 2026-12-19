@@ -75,7 +75,7 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
   // ---------------------------------------------------------------- pages
   app.get('/:slug', loadBiz, h(async (req, res) => {
     const [services, items, areas] = await live(req.biz);
-    res.send(S.storefront({ biz: req.biz, services, items, areas, methods: methodsOf(req.biz), preview: req.query.preview === '1', now: now() }));
+    res.send(S.storefront({ biz: req.biz, services, items, areas, methods: methodsOf(req.biz), preview: req.query.preview === '1', embed: req.biz.demo && req.query.embed === '1', now: now() }));
   }));
   app.get('/:slug/i/:id', loadBiz, h(async (req, res) => {
     const [, items] = await live(req.biz);

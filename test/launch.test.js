@@ -40,7 +40,10 @@ function browser() {
   const go = async (method, path, form, headers = {}) => {
     const r = await fetch(base + path, { method, redirect: 'manual',
       headers: { ...(cookie && { cookie }), ...(form && { 'content-type': 'application/x-www-form-urlencoded' }), ...headers }, body: form && new URLSearchParams(form) });
-    const set = r.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+    // Keep every cookie the server sets (like a real browser), dropping ones it clears.
+    const jar = Object.fromEntries(cookie ? cookie.split('; ').map((c) => c.split('=')) : []);
+    for (const sc of r.headers.getSetCookie()) { const [kv] = sc.split(';'); const [k, ...v] = kv.split('='); if (v.join('=') && !/Expires=Thu, 01 Jan 1970/.test(sc)) jar[k] = v.join('='); else delete jar[k]; }
+    cookie = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
     return { status: r.status, location: r.headers.get('location') || '', text: await r.text() };
   };
   return { get: (p) => go('GET', p), post: (p, f, h) => go('POST', p, f, h), cookie: () => cookie, setCookie: (c) => { cookie = c; } };
@@ -324,13 +327,15 @@ test('delete account: needs the store link and password, then removes everything
   assert.match(decodeURIComponent(r.location), /password is not right/);
   assert.ok(await db.one('SELECT id FROM businesses WHERE id = $1', [b.id]), 'still there after wrong tries');
   r = await o.post('/admin/account/delete', { confirm: 'GoneShop ', password: 'password123' });
-  assert.equal(r.location, '/?deleted=1');
+  assert.equal(r.location, '/');
   assert.equal(await db.one('SELECT id FROM businesses WHERE id = $1', [b.id]), null);
   assert.equal((await db.one('SELECT COUNT(*)::int AS n FROM items WHERE business_id = $1', [b.id])).n, 0);
   assert.equal(await db.one("SELECT id FROM owners WHERE phone = '2348037770000'"), null);
   assert.equal((await browser().get('/goneshop')).status, 404);
   assert.equal((await o.get('/admin')).location, '/login', 'signed out');
-  assert.match((await browser().get('/?deleted=1')).text, /have been deleted/);
+  assert.match((await o.get('/')).text, /have been deleted/, 'shown once to the person who deleted');
+  assert.doesNotMatch((await o.get('/')).text, /have been deleted/, 'gone on refresh');
+  assert.doesNotMatch((await browser().get('/?deleted=1')).text, /have been deleted/, 'not from a link');
   // The phone number can sign up again.
   await signup('08037770000', 'goneshop2');
 });

@@ -9,10 +9,37 @@ document.addEventListener('click', (e) => {
   if (tr && !e.target.closest('a, button, input')) location.href = tr.dataset.href;
 });
 
-// Ask before deleting
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-confirm]');
-  if (b && !confirm(b.dataset.confirm)) e.preventDefault();
+// Ask before deleting, in Shop68's own dialog (not the browser's grey pop-up).
+function ask({ title, text, yes, danger }) {
+  return new Promise((done) => {
+    const d = document.createElement('div');
+    d.className = 'modal-wrap';
+    d.innerHTML = `<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="m-t" aria-describedby="m-d">
+      <span class="m-ic${danger ? ' bad' : ''}" aria-hidden="true">${danger ? '!' : '?'}</span>
+      <h2 id="m-t"></h2><p id="m-d"></p>
+      <div class="m-acts"><button type="button" class="btn ghost" data-no>Cancel</button><button type="button" class="btn ${danger ? 'danger-solid' : ''}" data-yes></button></div></div>`;
+    d.querySelector('#m-t').textContent = title; d.querySelector('#m-d').textContent = text; d.querySelector('[data-yes]').textContent = yes;
+    const last = document.activeElement;
+    const close = (v) => { d.classList.add('out'); setTimeout(() => d.remove(), 180); document.removeEventListener('keydown', key); if (last) last.focus(); done(v); };
+    const key = (e) => { if (e.key === 'Escape') close(false); if (e.key === 'Tab') { const f = [...d.querySelectorAll('button')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); } };
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-no]')) close(false); if (e.target.closest('[data-yes]')) close(true); });
+    document.addEventListener('keydown', key);
+    document.body.appendChild(d);
+    d.querySelector('[data-no]').focus();
+  });
+}
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-confirm]');
+  if (!el || el.dataset.asked) return;
+  const isForm = el.tagName === 'FORM', btn = isForm ? e.target.closest('button') : el;
+  if (!btn) return;                                   // a click on a field inside the form, not its button
+  const form = btn.form;
+  if (form && !btn.hasAttribute('formnovalidate') && !form.checkValidity()) return;   // let the browser point at the empty field first
+  e.preventDefault();
+  const text = el.dataset.confirm, danger = /delete|remove|pause|cancel/i.test(text);
+  const ok = await ask({ title: el.dataset.confirmTitle || (danger ? 'Are you sure?' : 'Please confirm'), text, yes: el.dataset.confirmYes || (danger ? 'Yes, delete' : 'Yes, continue'), danger });
+  if (!ok) return;
+  el.dataset.asked = '1'; btn.click(); delete el.dataset.asked;
 });
 
 // Photo upload: make it smaller on the phone (max 1400px JPEG) so it is quick on mobile data.

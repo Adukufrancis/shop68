@@ -275,7 +275,9 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
     if (!o || !L.checkPassword(String(v.password || ''), o.pass_hash)) return go(res, '/admin/settings', null, 'That password is not right. Nothing was deleted.');
     await db.q('DELETE FROM owners WHERE id = $1', [req.owner.id]);
     res.clearCookie('s68', { path: '/' });
-    res.redirect('/?deleted=1');
+    // A one-time note for the home page: shown once, gone on refresh, never in a link someone could share.
+    res.cookie('s68note', 'deleted', { httpOnly: true, sameSite: 'lax', maxAge: 60000, path: '/' });
+    res.redirect('/');
   }));
 
   // ---------------------------------------------------------------- settings

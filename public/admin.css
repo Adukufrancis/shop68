@@ -312,3 +312,11 @@ html:has(.welcome-pg) { background: #f4f1ea; }
 .btn.ghost.danger { color: #b42318; box-shadow: inset 0 0 0 1px #f0b3ad; } .btn.ghost.danger:hover { box-shadow: inset 0 0 0 1px #b42318; }
 .del-form { margin-top: 14px; max-width: 420px; } .btn.danger-solid { background: #b42318; color: #fff; }
 .banner.verify { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #eef4ff; border-color: #c4d6fb; color: #1e3a8a; } .banner.verify form { margin: 0; }
+/* Shop68 confirm dialog */
+.modal-wrap { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(13,20,38,.55); backdrop-filter: blur(3px); animation: m-fade .18s ease-out; }
+.modal-wrap.out { animation: m-fade .18s ease-in reverse both; }
+.modal { width: min(420px, 100%); background: #fff; border-radius: 20px; padding: 26px 24px 20px; box-shadow: 0 30px 70px rgba(0,0,0,.3); text-align: center; animation: m-pop .32s cubic-bezier(.16, 1, .3, 1); }
+.modal h2 { margin: 12px 0 6px; font-size: 1.25rem; } .modal p { margin: 0 0 20px; color: var(--muted); line-height: 1.5; }
+.m-ic { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #eef1f6; color: var(--indigo); font-weight: 900; font-size: 1.4rem; } .m-ic.bad { background: #fdecea; color: #b42318; }
+.m-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .m-acts .btn { justify-content: center; padding: 11px 16px; }
+@keyframes m-fade { from { opacity: 0; } } @keyframes m-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } }

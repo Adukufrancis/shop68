@@ -32,7 +32,7 @@ export function home(owner, deleted = false) {
     title: 'Shop68: an online store for your business, in naira, from your phone',
     desc: 'Sell products, take orders or bookings, and get paid by Paystack, transfer or on delivery. Built for Nigerian businesses.',
     css: ['site'], js: ['site'],
-    body: `${top(owner)}${deleted ? '<p class="gone-note">Your store and account have been deleted. Thank you for trying Shop68.</p>' : ''}
+    body: `${top(owner)}${deleted ? '<p class="gone-note" role="status">Your store and account have been deleted. Thank you for trying Shop68.<button type="button" aria-label="Close" onclick="this.parentNode.remove()">×</button></p>' : ''}
 <main>
 <section class="hero"><div class="w hero-grid">
   <div class="copy">

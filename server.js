@@ -72,7 +72,11 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   });
 
   // ---------------------------------------------------------------- home, sign up, log in
-  app.get('/', (req, res) => res.send(Site.home(req.owner, req.query.deleted === '1')));
+  app.get('/', (req, res) => {
+    const deleted = L.cookies(req).s68note === 'deleted';
+    if (deleted) res.clearCookie('s68note', { path: '/' });
+    res.send(Site.home(req.owner, deleted));
+  });
   app.get('/signup', (req, res) => (req.owner ? res.redirect('/admin') : res.send(Site.signup({ v: { theme: req.query.theme } }))));
   app.get('/themes', (req, res) => res.send(Site.themes()));
   app.post('/signup', h(async (req, res) => {

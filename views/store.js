@@ -7,8 +7,8 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 
 const demoBar = (biz) => (biz.demo ? `<div class="demo-bar"><span><b>Demo store.</b> Browse, fill a cart and try ${biz.mode === 'bookings' ? 'booking' : 'checkout'}. Nothing is really ordered.</span><a class="btn accent sm" href="/signup">Start your own free</a></div>` : '');
 
-function storePage({ biz, title, body, preview = false, desc = '' }) {
-  if (biz.demo) body = demoBar(biz) + body;
+function storePage({ biz, title, body, preview = false, desc = '', embed = false }) {
+  if (biz.demo && !embed) body = demoBar(biz) + body;
   return page({
     title, desc, css: ['store'], js: ['store', ...(preview ? ['preview'] : [])],
     head: `<style id="theme">${themeCss(biz)}</style>`,
@@ -148,14 +148,14 @@ function footer(biz, { now = new Date(), methods = [] } = {}) {
 <footer class="sf"><div class="w sf-in">
   <div><b class="sf-name">${esc(biz.name)}</b>${pw ? `<small>${esc(pw)}</small>` : ''}</div>
   <nav><a href="/${biz.slug}#${biz.mode === 'bookings' ? 'book' : 'shop'}">${biz.mode === 'bookings' ? 'Services' : biz.mode === 'food' ? 'Menu' : 'Shop'}</a>${biz.mode === 'bookings' ? '' : `<a href="/${biz.slug}#delivery">Delivery</a>`}<a href="/${biz.slug}#about">About</a></nav>
-  <div class="sf-end"><span>© ${new Date(now).getFullYear()} ${esc(biz.name)}</span>${isBusiness(biz) ? '' : `<a href="/" class="made"><img src="/static/brand/shop68-symbol${palette(biz).dark ? '-reversed' : ''}.svg" alt="" width="18" height="18">Made with Shop68</a>`}</div>
+  <div class="sf-end"><span>© ${new Date(now).getFullYear()} ${esc(biz.name)}</span>${isBusiness(biz) ? '' : `<a href="${esc(process.env.PUBLIC_URL || '/')}" class="made"><img src="/static/brand/shop68-symbol${palette(biz).dark ? '-reversed' : ''}.svg" alt="" width="18" height="18">Made with Shop68</a>`}</div>
 </div></footer>`;
 }
 
 /** On phones: a bar at the bottom with the cart total, once something is in the cart. */
 const cartBar = () => `<button class="cart-bar" data-cart-open data-cart-bar hidden><span>${icon('bag', 'ic sm')} View cart <i data-cart-count>0</i></span><b data-cart-total>₦0</b></button>`;
 
-export function storefront({ biz, services, items, areas, methods = [], preview, now }) {
+export function storefront({ biz, services, items, areas, methods = [], preview, now, embed = false }) {
   const status = openNow(biz, now), chips = [];
   if (biz.mode === 'bookings' && services.length) chips.push(`From ${naira(Math.min(...services.map((s) => s.price_kobo)))}`);
   if (biz.mode !== 'bookings' && items.length) chips.push(`${items.length} ${biz.mode === 'food' ? 'dishes' : 'products'}`);
@@ -166,7 +166,7 @@ export function storefront({ biz, services, items, areas, methods = [], preview,
 <section class="sec" id="shop"><div class="w"><div class="sec-head"><h2 class="st">${biz.mode === 'food' ? 'Menu' : 'Shop'}</h2>${items.length ? `<p class="muted">${items.length} ${biz.mode === 'food' ? 'dishes' : 'products'}</p>` : ''}</div>${grid(biz, items)}</div></section>
 ${deliverySec(biz, areas)}`;
   return storePage({
-    biz, preview, title: biz.name, desc: biz.tagline,
+    biz, preview, embed, title: biz.name, desc: biz.tagline,
     body: `${header(biz, { search: biz.mode !== 'bookings' && items.length > 3 })}<main>${hero(biz, { status, chips })}${trust(biz, areas, methods, status)}${main}</main>${footer(biz, { now, methods })}${biz.mode === 'bookings' ? '' : cartDrawer(biz, items) + cartBar()}`,
   });
 }

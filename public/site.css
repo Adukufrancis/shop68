@@ -313,3 +313,4 @@ a.phone:hover { z-index: 3; } a.phone:focus-visible { outline: 3px solid var(--o
 .tp iframe { transition: opacity .18s; } .tp.swap iframe { opacity: .15; }
 .tp-h { font-size: 1.6rem; margin: 0 0 6px; }
 @media (max-width: 980px) { .tp { grid-template-columns: 1fr; } .tp-view { padding-right: 0; } .tp-phone { display: none; } .tp-browser .tp-frame { height: 380px; } .tp-themes { grid-template-columns: 1fr 1fr; } }
+.gone-note { position: relative; } .gone-note button { position: absolute; right: 14px; top: 50%; translate: 0 -50%; border: 0; background: none; font-size: 1.4rem; line-height: 1; cursor: pointer; color: inherit; }
