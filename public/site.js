@@ -81,3 +81,21 @@ if (tp) {
     tp.querySelectorAll('[data-tp-store]').forEach((x) => x.setAttribute('aria-pressed', x === b)); store = b.dataset.tpStore; show();
   }));
 }
+
+// Pricing: switch the prices between monthly and yearly. Without JavaScript the monthly prices show, with the yearly price under each.
+const bill = document.querySelector('[data-bill]');
+if (bill) {
+  bill.querySelectorAll('[data-bill-k]').forEach((b) => b.addEventListener('click', () => {
+    const y = b.dataset.billK === 'y';
+    bill.querySelectorAll('[data-bill-k]').forEach((x) => x.setAttribute('aria-checked', x === b));
+    document.querySelectorAll('.tier .amt[data-m]').forEach((a) => {
+      a.querySelector('b').textContent = y ? a.dataset.y : a.dataset.m;
+      a.querySelector('[data-per]').textContent = y ? 'a year' : 'a month';
+    });
+    document.querySelectorAll('.tier .amt-note[data-m]').forEach((n) => { n.textContent = y ? n.dataset.y : n.dataset.m; });
+  }));
+  bill.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const other = bill.querySelector('[aria-checked="false"]'); other.click(); other.focus(); e.preventDefault();
+  });
+}

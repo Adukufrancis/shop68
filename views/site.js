@@ -11,11 +11,20 @@ function contact() {
   const bits = [supportWa() && `<a href="https://wa.me/${supportWa()}">WhatsApp</a>`, supportEmail() && `<a href="mailto:${esc(supportEmail())}">${esc(supportEmail())}</a>`].filter(Boolean);
   return bits.length ? bits.join(' or ') : 'the contact details on our home page';
 }
-const foot = () => `<footer class="foot"><div class="w"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="101" height="28"><nav><a href="/#pricing">Pricing</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a>${supportWa() ? `<a href="https://wa.me/${supportWa()}">Support</a>` : ''}</nav><span>© 2026 Shop68</span></div></footer>`;
+const foot = () => `<footer class="foot"><div class="w">
+  <div class="ft-top">
+    <div class="ft-brand"><a href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="122" height="34"></a>
+      <p>One link for your business: sell products, take food orders and bookings, and get paid by Paystack, transfer or on delivery.</p></div>
+    <nav aria-label="Platform"><b>Platform</b><a href="/#features">Features</a><a href="/themes">Themes</a><a href="/#pricing">Pricing</a><a href="/#demos">Demo stores</a></nav>
+    <nav aria-label="Business types"><b>Business types</b><a href="/#kind-products">Products</a><a href="/#kind-food">Food</a><a href="/#kind-bookings">Bookings</a></nav>
+    <nav aria-label="Support"><b>Support</b><a href="/#faq">Questions</a>${supportWa() ? `<a href="https://wa.me/${supportWa()}">WhatsApp us</a>` : ''}${supportEmail() ? `<a href="mailto:${esc(supportEmail())}">Email us</a>` : ''}<a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a></nav>
+  </div>
+  <div class="ft-end"><span>© ${new Date().getFullYear()} ${esc(legalName())}</span><span>Made for businesses in Nigeria</span></div>
+</div></footer>`;
 
 const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="122" height="34"></a><nav>${owner
   ? '<a class="btn accent sm" href="/admin">Your store</a>'
-  : '<a class="hide-s" href="/#demos">Demos</a><a class="hide-s" href="/themes">Themes</a><a class="hide-s" href="/#pricing">Pricing</a><a href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a>'}</nav></div></header>`;
+  : '<a class="hide-s" href="/#demos">Demos</a><a class="hide-s" href="/themes">Themes</a><a class="hide-s" href="/#pricing">Pricing</a><a class="hide-xs" href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a><details class="mnav"><summary aria-label="More pages">Menu</summary><div><a href="/#demos">Demo stores</a><a href="/themes">Themes</a><a href="/#pricing">Pricing</a><a href="/#faq">Questions</a><a class="mn-login" href="/login">Log in</a></div></details>'}</nav></div></header>`;
 
 // Small working-looking store screens for the home page. Labelled as examples.
 // Hero: a still of a real-looking Shop68 storefront. Product shots are fabric close-ups (public/hero).
@@ -33,7 +42,7 @@ const storePreview = () => `<figure class="sp" aria-label="Example of a Shop68 s
   <div class="sp-chrome" aria-hidden="true"><span></span><span></span><span></span><p>shop68.ng/kemisadire</p></div>
   <div class="sp-store" aria-hidden="true">
     <header class="sp-head"><b class="sp-logo">K</b><strong>Kemi's Adire</strong><nav><span>Shop</span><span>Delivery</span><span>About</span></nav><span class="sp-cart">${ic('M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2')}<i>2</i></span></header>
-    <div class="sp-intro"><div><h3>Hand-dyed adire from Abeokuta</h3><p>Sold by the yard · Delivery across Lagos and Abuja</p></div><span class="sp-open">Open now</span></div>
+    <div class="sp-intro"><div><b class="sp-h">Hand-dyed adire from Abeokuta</b><p>Sold by the yard · Delivery across Lagos and Abuja</p></div><span class="sp-open">Open now</span></div>
     <div class="sp-tabs"><span class="on">All</span><span>Indigo</span><span>Kampala</span><span>Eleko</span></div>
     <ul class="sp-grid">${PREVIEW.map(([img, name, size, price, was, note], k) => `<li>
       <span class="sp-pic"><img src="/static/hero/${img}.jpg" alt="" width="480" height="600" ${k < 3 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">${was ? `<em class="sp-badge">−${Math.round((1 - price / was) * 100)}%</em>` : note ? `<em class="sp-badge light">${note}</em>` : ''}</span>
@@ -61,10 +70,10 @@ export function home(owner, deleted = false) {
       <li>${ic('M5 12.5l4 4 10-10')}No credit card required</li>
     </ul>
   </div>
-  <div class="hero-art">${storePreview()}</div>
+  <div class="hero-art">${storePreview()}<p class="hero-note">An example store. <a href="#demos">Try the real demo stores</a>.</p></div>
 </div></section>
 
-<section class="suite" aria-labelledby="suite-h"><div class="w">
+<section class="suite" id="features" aria-labelledby="suite-h"><div class="w">
   <header class="su-head">
     <h2 id="suite-h">Everything a small business needs to sell, in one place</h2>
     <p>No more notebooks, screenshots of payment alerts or forty-message chats to take one order. Shop68 gives you a store, a way to get paid and one place to run it all.</p>
@@ -209,14 +218,14 @@ export function home(owner, deleted = false) {
       <span class="ba-tag"><i></i>Selling on Shop68</span>
       <div class="so-list" aria-hidden="true">
         <b class="so-lh">Orders</b>
-        <span><b>#KQ5C8N</b><em>Adaeze O.</em><i class="p-paid">Paid</i></span>
+        <span><b>#KQ5D2R</b><em>Adaeze O.</em><i class="p-paid">Paid</i></span>
         <span><b>#KQ5C9A</b><em>Chinedu N.</em><i class="p-claim">Says paid</i></span>
         <span><b>#KQ5CB2</b><em>Tola A.</em><i class="p-new">Unpaid</i></span>
         <span><b>#KQ5CC7</b><em>Bisi O.</em><i class="p-paid">Paid</i></span>
         <span><b>#KQ5CD4</b><em>Funke K.</em><i class="p-paid">Paid</i></span>
       </div>
       <div class="so-order" aria-label="Example Shop68 order">
-        <div class="so-top"><b>Order #KQ5C8N</b><span class="pill-s">New</span><span class="pill-p">Paid</span></div>
+        <div class="so-top"><b>Order #KQ5D2R</b><span class="pill-s">New</span><span class="pill-p">Paid</span></div>
         <div class="so-item"><img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy"><span><b>Olókun indigo circles</b><small>2 yards · 2 × ₦12,500</small></span><em>₦25,000</em></div>
         <dl class="so-sum">
           <div><dt>Delivery to Gwarinpa</dt><dd>₦3,000</dd></div>
@@ -247,7 +256,7 @@ export function home(owner, deleted = false) {
     <p>Pick what you sell when you sign up. Your store, checkout and dashboard follow the way your business works.</p>
   </header>
 
-  <article class="kd kd-prod">
+  <article class="kd kd-prod" id="kind-products">
     <div class="kd-txt">
       <h3>Products</h3>
       <p class="kd-for">Clothes, bags, cosmetics, phones</p>
@@ -270,7 +279,7 @@ export function home(owner, deleted = false) {
     </div>
   </article>
 
-  <article class="kd kd-food">
+  <article class="kd kd-food" id="kind-food">
     <div class="kd-txt">
       <h3>Food</h3>
       <p class="kd-for">Restaurants, home kitchens, food vendors</p>
@@ -292,7 +301,7 @@ export function home(owner, deleted = false) {
     </div>
   </article>
 
-  <article class="kd kd-book">
+  <article class="kd kd-book" id="kind-bookings">
     <div class="kd-txt">
       <h3>Bookings</h3>
       <p class="kd-for">Salons, barbers, tailors, cleaners</p>
@@ -321,7 +330,7 @@ export function home(owner, deleted = false) {
       <h3>Know when you've really been paid</h3>
       <p>When a customer pays with Paystack, Shop68 checks the payment with Paystack and marks the order paid. No screenshot to trust. Bank transfers and pay on delivery stay with you to confirm.</p>
       <div class="ng-ui np" aria-hidden="true">
-        <div class="np-top"><span><small>Order</small><b>#KQ5C8N</b></span><span class="np-amt">₦35,000</span></div>
+        <div class="np-top"><span><small>Order</small><b>#KQ5D2R</b></span><span class="np-amt">₦28,000</span></div>
         <div class="np-meta"><span><small>Method</small>Card · Paystack</span><span><small>Status</small><i class="ok">Paid</i></span><span><small>Customer</small>Adaeze O.</span></div>
         <ol class="np-steps">
           <li><b>Customer paid on Paystack</b><time>3:58 pm</time></li>
@@ -337,8 +346,8 @@ export function home(owner, deleted = false) {
       <h3>Your store, shared in WhatsApp</h3>
       <p>Post your link in chats and on your status. Customers can ask about a product, or send you their order details in one tap after they order.</p>
       <div class="ng-ui nw" aria-hidden="true">
-        <p class="out">Good morning! The new indigo sets are in. Order here: <u>shop68.ng/demofashion</u><time>9:12 am</time></p>
-        <p class="in">Hello Adire House, I ordered on Shop68: 1 × Indigo two-piece. Total ₦35,000. Order code KQ5C8N. My name is Adaeze.<time>3:59 pm</time></p>
+        <p class="out">Good morning! New indigo fabric just came in. Order here: <u>shop68.ng/kemisadire</u><time>9:12 am</time></p>
+        <p class="in">Hello Kemi's Adire, I ordered on Shop68: 2 × Olókun indigo circles. Total ₦28,000. Order code KQ5D2R. My name is Adaeze.<time>3:59 pm</time></p>
         <p class="out">Thank you Adaeze! Delivering on Tuesday.<time>4:05 pm</time></p>
       </div>
     </article>
@@ -379,23 +388,92 @@ export function home(owner, deleted = false) {
   </div>
 </div></section>
 
-<section class="how" id="how"><div class="w">
-  <h2>How it works</h2>
-  <ol>
-    <li><b>Create your account</b> with your email and phone number, and choose your link, like shop68.ng/adirehouse.</li>
-    <li><b>Add what you sell</b> with photos and prices, and choose how customers pay.</li>
-    <li><b>Share your link</b> on WhatsApp, Instagram and TikTok. Orders and bookings arrive in your dashboard.</li>
+<section class="how" id="how" aria-labelledby="how-h"><div class="w">
+  <header class="hw-head">
+    <h2 id="how-h">How it works</h2>
+    <p>Three steps from sign-up to your first order. Set-up takes about five minutes, and you can do it all from your phone.</p>
+  </header>
+  <ol class="hw-steps">
+    <li class="hw">
+      <span class="hw-n">01</span>
+      <h3>Create your store</h3>
+      <p>Sign up with your email and phone number, tell us what you sell and choose your link.</p>
+      <div class="hw-ui" aria-hidden="true">
+        <span class="hw-step">Step 2 of 6</span>
+        <b class="hw-h">Tell us about your business</b>
+        <span class="hw-kinds"><i class="on">Products</i><i>Food</i><i>Services</i></span>
+        <span class="hw-f"><small>Business name</small><em>Adire House</em></span>
+        <span class="hw-f"><small>Store link</small><em><u>shop68.ng/</u>adirehouse</em></span>
+      </div>
+    </li>
+    <li class="hw">
+      <span class="hw-n">02</span>
+      <h3>Add what you sell</h3>
+      <p>Add products, menu items or services with photos and prices, and choose how customers pay.</p>
+      <div class="hw-ui" aria-hidden="true">
+        <div class="hw-prod"><img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy"><span><b>Indigo two-piece</b><small>Sets</small></span></div>
+        <span class="hw-row"><span class="hw-f"><small>Price</small><em>₦32,000</em></span><span class="hw-f"><small>Was price</small><em>₦40,000</em></span></span>
+        <span class="hw-f"><small>Stock</small><em>3</em></span>
+        <span class="hw-pay"><i class="on">Bank transfer</i><i class="on">Cash on delivery</i></span>
+      </div>
+    </li>
+    <li class="hw">
+      <span class="hw-n">03</span>
+      <h3>Start taking orders</h3>
+      <p>Share your link on WhatsApp, Instagram and TikTok. Orders and bookings arrive in your dashboard, with an email for each one.</p>
+      <div class="hw-ui" aria-hidden="true">
+        <span class="hw-link"><em>shop68.ng/adirehouse</em><i>Share</i></span>
+        <span class="hw-mail"><small>Email · just now</small><b>New order #KQ5C8N · ₦26,500</b><span>Tunde Bakare · 2 × Olókun indigo circles</span></span>
+        <span class="hw-todo">3 new orders to confirm</span>
+      </div>
+    </li>
   </ol>
+  <div class="hw-cta"><a class="btn accent" href="/signup">Create your free store</a><span>No card needed.</span></div>
 </div></section>
 
-<section class="pricing" id="pricing"><div class="w">
-  <h2>Start free. Grow when the orders come.</h2>
+<section class="pricing" id="pricing" aria-labelledby="pr-h"><div class="w">
+  <header class="pr-head">
+    <div><h2 id="pr-h">Start free. Grow when the orders come.</h2>
+    <p>Every plan includes your store, your dashboard and every theme. Prices in naira.</p></div>
+    <div class="pr-toggle" role="radiogroup" aria-label="Billing period" data-bill>
+      <button type="button" role="radio" aria-checked="true" data-bill-k="m">Monthly</button>
+      <button type="button" role="radio" aria-checked="false" data-bill-k="y">Yearly <span>2 months free</span></button>
+    </div>
+  </header>
   <div class="tiers">
-    <div class="tier"><h3>Free</h3><p class="amt">₦0<small>forever</small></p><ul>${FREE_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><a class="btn line" href="/signup">Start free</a></div>
-    <div class="tier pro"><span class="ribbon">Most stores</span><h3>Pro</h3><p class="amt">${naira(monthlyKobo('pro'))}<small>a month</small></p><ul><li>Everything in Free</li>${PRO_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><a class="btn accent" href="/signup">Start free, upgrade any time</a><p class="fine">Or ${naira(priceFor(12, 'pro'))} a year.</p></div>
-    <div class="tier"><h3>Business</h3><p class="amt">${naira(monthlyKobo('business'))}<small>a month</small></p><ul><li>Everything in Pro</li>${BUSINESS_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><a class="btn line" href="/signup">Start free, upgrade any time</a><p class="fine">Or ${naira(priceFor(12, 'business'))} a year.</p></div>
+    <article class="tier t-free">
+      <h3>Free</h3><p class="tier-for">To open your store and take your first orders.</p>
+      <p class="amt"><b>₦0</b><small>forever</small></p><p class="amt-note">No card needed.</p>
+      <a class="btn line" href="${owner ? '/admin' : '/signup'}">${owner ? 'Go to your store' : 'Start free'}</a>
+      <ul>${FREE_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+    </article>
+    <article class="tier t-pro">
+      <div class="tier-top"><h3>Pro</h3><span class="tier-rec">Recommended</span></div><p class="tier-for">For stores that want online payments and more to sell.</p>
+      <p class="amt" data-m="${naira(monthlyKobo('pro'))}" data-y="${naira(priceFor(12, 'pro'))}"><b>${naira(monthlyKobo('pro'))}</b><small data-per>a month</small></p>
+      <p class="amt-note" data-m="or ${naira(priceFor(12, 'pro'))} a year" data-y="Save ${naira(monthlyKobo('pro') * 2)} on 12 months">or ${naira(priceFor(12, 'pro'))} a year</p>
+      <a class="btn accent" href="${owner ? '/admin/plan' : '/signup'}">${owner ? 'Upgrade to Pro' : 'Start free, upgrade any time'}</a>
+      <ul><li class="ev">Everything in Free, plus:</li>${PRO_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+    </article>
+    <article class="tier t-biz">
+      <h3>Business</h3><p class="tier-for">For brands that want their own domain and no Shop68 badge.</p>
+      <p class="amt" data-m="${naira(monthlyKobo('business'))}" data-y="${naira(priceFor(12, 'business'))}"><b>${naira(monthlyKobo('business'))}</b><small data-per>a month</small></p>
+      <p class="amt-note" data-m="or ${naira(priceFor(12, 'business'))} a year" data-y="Save ${naira(monthlyKobo('business') * 2)} on 12 months">or ${naira(priceFor(12, 'business'))} a year</p>
+      <a class="btn line" href="${owner ? '/admin/plan' : '/signup'}">${owner ? 'Upgrade to Business' : 'Start free, upgrade any time'}</a>
+      <ul><li class="ev">Everything in Pro, plus:</li>${BUSINESS_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+    </article>
   </div>
-  <p class="fine-c">Paystack's own fees on your sales go to Paystack, not us. Plans never renew by themselves.</p>
+  <div class="pr-terms">
+    <p><b>Payment fees.</b> Shop68 takes no percentage of your sales. Paystack payments go to your own Paystack account, and Paystack charges its own fees on them. Those fees are not part of your Shop68 plan.</p>
+    <p><b>No automatic renewal.</b> Plans are paid in advance for 1 or 12 months on Paystack and never renew by themselves. When a plan ends, your store moves to Free and nothing you’ve added is deleted.</p>
+  </div>
+</div></section>
+
+<section class="faq" id="faq" aria-labelledby="faq-h"><div class="w faq-grid">
+  <header class="faq-head">
+    <h2 id="faq-h">Questions</h2>
+    <p>What business owners ask before they start.</p>
+  </header>
+  <div class="fq-list"><details class="fq"><summary>What is Shop68?</summary><p>Shop68 gives your business its own online store: one link where customers see what you sell, order or book, and pay. Behind it is a dashboard for your orders, bookings, customers and sales.</p></details><details class="fq"><summary>Who can use Shop68?</summary><p>Businesses in Nigeria that sell products (clothes, beauty, gadgets, crafts), sell food (kitchens, caterers, bakers, drinks) or offer services (salons, barbers, tailors, cleaners). You need to be 18 or older to open a store.</p></details><details class="fq"><summary>Can I start for free?</summary><p>Yes. The Free plan costs nothing and needs no card. You get your store link with up to 15 products, menu items or services, pay on delivery and bank transfer, every theme and the full dashboard. Upgrade only when you need more.</p></details><details class="fq"><summary>How do customers pay?</summary><p>You choose which ways to accept: pay on delivery (or pay at the shop for bookings), bank transfer to your account, and, with Pro, card, transfer or USSD through your own Paystack account. The money goes to you. Shop68 never holds your customers’ money.</p></details><details class="fq"><summary>Does Shop68 support bank transfers?</summary><p>Yes, on every plan. After ordering, the customer sees your bank details and taps “I’ve sent the transfer”. The order then shows “Says paid” until you check your bank app and mark it paid. Only Paystack payments are confirmed automatically.</p></details><details class="fq"><summary>Can I accept pay-on-delivery orders?</summary><p>Yes, on every plan. For bookings it shows as “Pay at the shop”.</p></details><details class="fq"><summary>Can I use Shop68 for a restaurant or food business?</summary><p>Yes. Choose Food when you sign up. You get a menu with categories and photos, delivery areas with their own fees, an optional free-delivery amount, and a daily cut-off such as “order by 6pm for tomorrow”. Customers pick their delivery day at checkout.</p></details><details class="fq"><summary>Can I accept salon and service bookings?</summary><p>Yes. Choose Services and add each service with its price and how long it takes. Set your opening hours and how many customers you can serve at the same time. Customers pick a free time, and times that are full stop showing, so nobody is double-booked. With Pro you can take a deposit through Paystack.</p></details><details class="fq"><summary>Do I need a website or technical knowledge?</summary><p>No. You set everything up from your phone in about five minutes: your business, your link, your look, how you get paid and your first product. Shop68 is your website. With the Business plan you can also use your own domain.</p></details><details class="fq"><summary>Can I share my store on WhatsApp and Instagram?</summary><p>Yes. Your store is a normal link, so you can put it in WhatsApp chats and your status, your Instagram bio, TikTok or anywhere else. The Share button in your dashboard opens WhatsApp with your link ready to send.</p></details><details class="fq"><summary>Can I change my store’s appearance?</summary><p>Yes, at any time, on every plan. Pick one of five themes, set your button colour, and add your logo, a cover photo and a line about your business.</p></details><details class="fq"><summary>What happens when I upgrade my subscription?</summary><p>You pay for Pro or Business in your dashboard, for one month or twelve months (twelve months cost the same as ten), by card, transfer or USSD on Paystack. The plan starts as soon as Paystack confirms the payment. If you pay again before it ends, the new time is added to the time you have left.</p></details><details class="fq"><summary>Does Shop68 charge transaction fees?</summary><p>Shop68 does not take a percentage of your sales. Payments through Paystack go to your own Paystack account, and Paystack charges its own fees on them under its pricing. Bank transfers and pay on delivery have no Shop68 fee.</p></details><details class="fq"><summary>Can I cancel my subscription?</summary><p>There is nothing to cancel: plans never renew by themselves. When your paid time ends, your store moves back to Free. Paystack checkout and the WhatsApp assistant switch off and you can’t add more than the Free limit, but nothing you have added is deleted. Time already paid for is not refunded unless the law requires it or we made a mistake. You can delete your store and account at any time in Settings.</p></details></div>
 </div></section>
 </main>
 ${foot()}`,
