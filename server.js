@@ -8,10 +8,15 @@ import { paystack } from './pay.js';
 import { mountAdmin } from './routes/admin.js';
 import { mountStore, salesRules } from './routes/store.js';
 import { mountAssistant } from './routes/assistant.js';
+import { mountAccount } from './routes/account.js';
+import { mountPlan } from './routes/plan.js';
+import { mountHq } from './routes/hq.js';
+import { mailer } from './mailer.js';
+import { makeAlerts } from './alerts.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export async function createApp({ db = makeDb(), secret = process.env.SESSION_SECRET, now = () => new Date(), fetchImpl = fetch, sweepEvery = 5 * 60000 } = {}) {
+export async function createApp({ db = makeDb(), secret = process.env.SESSION_SECRET, now = () => new Date(), fetchImpl = fetch, sweepEvery = 5 * 60000, send = mailer(fetchImpl) } = {}) {
   if (!secret || secret.length < 16) throw new Error('Set SESSION_SECRET to a long random string (16+ characters).');
   await db.migrate();
   const app = express();
@@ -36,11 +41,12 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
 
   // ---- who is signed in
   app.use(h(async (req, res, next) => {
-    const id = L.readSession(L.cookies(req).s68, secret);
-    req.owner = id ? await db.one('SELECT id, name, phone FROM owners WHERE id = $1', [id]) : null;
+    // The cookie holds "<owner id>v<session version>"; a password reset raises the version and signs out old sessions.
+    const [id, ver] = String(L.readSession(L.cookies(req).s68, secret) || '').split('v');
+    req.owner = /^\d+$/.test(id) ? await db.one('SELECT id, name, phone, email, alerts, session_v FROM owners WHERE id = $1 AND session_v = $2', [id, parseInt(ver, 10) || 0]) : null;
     next();
   }));
-  const setSession = (res, id) => res.cookie('s68', L.signSession(id, secret), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 30 * 86400000, path: '/' });
+  const setSession = (res, id, v = 0) => res.cookie('s68', L.signSession(`${id}v${v}`, secret), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 30 * 86400000, path: '/' });
   const mustOwn = h(async (req, res, next) => {
     if (!req.owner) return res.redirect('/login');
     req.biz = await db.one('SELECT * FROM businesses WHERE owner_id = $1', [req.owner.id]);
@@ -61,9 +67,12 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
     if (!ph) return fail('Enter a Nigerian phone number, like 0803 123 4567.');
     if (!L.slugOk(slug)) return fail('Choose a store link of 3 to 30 small letters or numbers.');
     if (String(v.password || '').length < 8) return fail('Use a password of at least 8 characters.');
+    const email = String(v.email || '').trim().toLowerCase();
+    if (email && !L.emailOk(email)) return fail('That email address does not look right. Check it, or leave it empty.');
+    if (v.agree !== 'on') return fail('Please agree to the Terms and Privacy Policy to open your store.');
     try {
       const id = await db.tx(async (t) => {
-        const o = await t.one('INSERT INTO owners (phone, name, pass_hash) VALUES ($1, $2, $3) RETURNING id', [ph, name, L.hashPassword(v.password)]);
+        const o = await t.one('INSERT INTO owners (phone, name, pass_hash, email) VALUES ($1, $2, $3, $4) RETURNING id', [ph, name, L.hashPassword(v.password), email]);
         await t.q('INSERT INTO businesses (owner_id, slug, name, mode, whatsapp) VALUES ($1, $2, $3, $4, $5)', [o.id, slug, business, mode, ph]);
         return o.id;
       });
@@ -78,10 +87,19 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   app.post('/login', h(async (req, res) => {
     const v = req.body, ph = L.phone(v.phone);
     if (!signInLimit(req.ip)) return res.status(429).send(Site.login({ error: 'Too many tries. Wait a few minutes and try again.', v }));
-    const o = ph && await db.one('SELECT id, pass_hash FROM owners WHERE phone = $1', [ph]);
+    const o = ph && await db.one('SELECT id, pass_hash, session_v FROM owners WHERE phone = $1', [ph]);
     if (!o || !L.checkPassword(String(v.password || ''), o.pass_hash)) return res.status(401).send(Site.login({ error: 'That phone number and password do not match.', v }));
-    setSession(res, o.id);
+    setSession(res, o.id, o.session_v);
     res.redirect('/admin');
+  }));
+  app.get('/terms', (req, res) => res.send(Site.terms()));
+  app.get('/privacy', (req, res) => res.send(Site.privacy()));
+  app.get('/pricing', (req, res) => res.redirect(301, '/#pricing'));
+  app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /hq\nDisallow: /hooks/\nSitemap: ${host(req)}/sitemap.xml\n`));
+  app.get('/sitemap.xml', h(async (req, res) => {
+    const stores = await db.q('SELECT slug FROM businesses WHERE published AND NOT suspended ORDER BY id LIMIT 45000');
+    const urls = ['/', '/signup', '/terms', '/privacy', ...stores.map((s) => `/${s.slug}`)];
+    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${L.esc(host(req) + u)}</loc></url>`).join('')}</urlset>`);
   }));
   app.post('/logout', (req, res) => { res.clearCookie('s68', { path: '/' }); res.redirect('/'); });
 
@@ -91,7 +109,11 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
     res.set({ 'Content-Type': p.mime, 'Cache-Control': 'public, max-age=31536000, immutable' }).send(p.data);
   }));
 
-  const sales = salesRules(db), pay = paystack(fetchImpl);
+  const alerts = makeAlerts({ db, send });
+  const sales = salesRules(db, { onNew: alerts }), pay = paystack(fetchImpl);
+  const { makeLink } = mountAccount(app, { db, h, secret, now, host, send, setSession });
+  mountHq(app, { db, h, now, host, makeLink });
+  mountPlan(app, { db, h, mustOwn, now, host, pay });
   mountAdmin(app, { db, h, mustOwn, secret, now, host, sales });
   mountAssistant(app, { db, h, mustOwn, secret, now, host, fetchImpl });
   mountStore(app, { db, h, secret, now, host, pay, sales, limit: customerLimit });

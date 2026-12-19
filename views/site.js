@@ -1,9 +1,20 @@
-import { esc } from '../lib.js';
+import { esc, naira } from '../lib.js';
 import { page, flash } from './layout.js';
+import { FREE_FEATURES, PRO_FEATURES, proPriceKobo, priceFor } from '../plans.js';
 
-const top = (owner) => `<header class="top"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="137" height="34"></a><nav>${owner
+// Contact details for support, set in Render: SUPPORT_WHATSAPP (a phone number) and SUPPORT_EMAIL.
+const supportWa = () => String(process.env.SUPPORT_WHATSAPP || '').replace(/\D/g, '').replace(/^0/, '234');
+const supportEmail = () => process.env.SUPPORT_EMAIL || '';
+const legalName = () => process.env.LEGAL_NAME || 'Shop68';
+function contact() {
+  const bits = [supportWa() && `<a href="https://wa.me/${supportWa()}">WhatsApp</a>`, supportEmail() && `<a href="mailto:${esc(supportEmail())}">${esc(supportEmail())}</a>`].filter(Boolean);
+  return bits.length ? bits.join(' or ') : 'the contact details on our home page';
+}
+const foot = () => `<footer class="foot"><div class="w"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="101" height="28"><nav><a href="/#pricing">Pricing</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a>${supportWa() ? `<a href="https://wa.me/${supportWa()}">Support</a>` : ''}</nav><span>Built in Abuja.</span></div></footer>`;
+
+const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="122" height="34"></a><nav>${owner
   ? '<a href="/admin">Your store</a>'
-  : '<a href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a>'}</nav></header>`;
+  : '<a href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a>'}</nav></div></header>`;
 
 // Small working-looking store screens for the home page. Labelled as examples.
 const phone = (cls, inner) => `<div class="phone ${cls}"><div class="scr">${inner}</div></div>`;
@@ -90,10 +101,17 @@ export function home(owner) {
     <li><b>Add what you sell</b> with photos and prices, and choose how customers pay.</li>
     <li><b>Share your link</b> on WhatsApp, Instagram and TikTok. Orders and bookings arrive in your dashboard.</li>
   </ol>
-  <p class="free">Free while we're starting out. <a class="btn accent" href="/signup">Start your store</a></p>
+</div></section>
+
+<section class="pricing" id="pricing"><div class="w">
+  <h2>Start free. Go Pro when the orders come.</h2>
+  <div class="tiers">
+    <div class="tier"><h3>Free</h3><p class="amt">₦0<small>forever</small></p><ul>${FREE_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><a class="btn line" href="/signup">Start free</a></div>
+    <div class="tier pro"><h3>Pro</h3><p class="amt">${naira(proPriceKobo())}<small>a month</small></p><ul><li>Everything in Free</li>${PRO_FEATURES.map((f) => `<li>${esc(f)}</li>`).join('')}</ul><a class="btn accent" href="/signup">Start free, upgrade any time</a><p class="fine">Or ${naira(priceFor(12))} a year. Paystack fees on your sales go to Paystack, not us.</p></div>
+  </div>
 </div></section>
 </main>
-<footer class="foot"><div class="w"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="113" height="28"><span>Built in Abuja.</span></div></footer>`,
+${foot()}`,
   });
 }
 
@@ -114,6 +132,8 @@ ${flash(error, 'err')}
   <label>Your name <input name="name" required maxlength="60" value="${esc(v.name)}" autocomplete="name"></label>
   <label>Phone number <input name="phone" required inputmode="tel" placeholder="0803 123 4567" value="${esc(v.phone)}" autocomplete="tel"></label>
   <label>Password <input name="password" type="password" required minlength="8" autocomplete="new-password"><small>At least 8 characters.</small></label>
+  <label>Email <span class="opt">(recommended)</span> <input name="email" type="email" maxlength="120" value="${esc(v.email)}" autocomplete="email" placeholder="you@example.com"><small>We email you when an order comes in, and if you forget your password.</small></label>
+  <label class="agree"><input type="checkbox" name="agree" required ${v.agree ? 'checked' : ''}> <span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</span></label>
   <button class="btn accent">Create my store</button>
 </form>
 <p class="muted">Already have a store? <a href="/login">Log in</a>.</p>
@@ -133,9 +153,80 @@ ${flash(error, 'err')}
   <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
   <button class="btn accent">Log in</button>
 </form>
-<p class="muted">New here? <a href="/signup">Start your store</a>.</p>
+<p class="muted"><a href="/forgot">Forgot password?</a> · New here? <a href="/signup">Start your store</a>.</p>
 </main>`,
   });
 }
 
 export const notFound = () => page({ title: 'Not found · Shop68', css: ['site'], body: `${top(null)}<main class="w narrow form-page"><h1>That page isn't here</h1><p>Check the link, or <a href="/">go to Shop68</a>.</p></main>` });
+
+// ---------------------------------------------------------------- forgotten password
+const formPage = (title, inner) => page({ title: `${title} · Shop68`, css: ['site'], body: `${top(null)}<main class="w narrow form-page">${inner}</main>${foot()}` });
+
+export const forgot = ({ error, v = {} }) => formPage('Forgot password', `<h1>Forgot your password?</h1>
+<p class="muted">Enter the phone number you log in with. If your account has an email address, we'll send you a 6-digit code.</p>
+${flash(error, 'err')}
+<form method="post" action="/forgot" class="stack">
+  <label>Phone number <input name="phone" required inputmode="tel" value="${esc(v.phone)}" autocomplete="tel" placeholder="0803 123 4567"></label>
+  <button class="btn accent">Send me a code</button>
+</form>
+<p class="muted">No email on your account? Message Shop68 support on ${contact()} from your store's phone number, and we'll send you a link.</p>`);
+
+export const reset = ({ error, v = {}, sent }) => formPage('New password', `<h1>Set a new password</h1>
+${sent && !error ? '<p class="flash">If that number has a Shop68 store with an email address, a 6-digit code is on its way. Check your inbox and spam folder.</p>' : ''}
+${flash(error, 'err')}
+<form method="post" action="/reset" class="stack">
+  <label>Phone number <input name="phone" required inputmode="tel" value="${esc(v.phone)}" autocomplete="tel"></label>
+  <label>6-digit code <input name="code" required inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" class="code-in"></label>
+  <label>New password <input name="password" type="password" required minlength="8" autocomplete="new-password"><small>At least 8 characters. You'll be logged out everywhere else.</small></label>
+  <button class="btn accent">Save new password</button>
+</form>
+<p class="muted">No code? <a href="/forgot">Send another</a>, or message support on ${contact()}.</p>`);
+
+export const resetLink = ({ token, error, gone }) => formPage('New password', gone
+  ? `<h1>This link has expired</h1><p>Reset links work once, for 24 hours. <a href="/forgot">Ask for a code</a>, or message support on ${contact()}.</p>`
+  : `<h1>Set a new password</h1>${flash(error, 'err')}
+<form method="post" action="/reset/t/${esc(token)}" class="stack">
+  <label>New password <input name="password" type="password" required minlength="8" autocomplete="new-password"><small>At least 8 characters.</small></label>
+  <button class="btn accent">Save new password</button>
+</form>`);
+
+// ---------------------------------------------------------------- legal
+// A plain-language starting point. Have a Nigerian lawyer review both pages before you rely on them.
+const legal = (title, updated, sections) => page({
+  title: `${title} · Shop68`, css: ['site'], desc: `${title} for Shop68 store owners and their customers.`,
+  body: `${top(null)}<main class="w legal"><h1>${title}</h1><p class="muted">Last updated ${updated}</p>
+${sections.map(([h, ...ps]) => `<h2>${h}</h2>${ps.map((p) => (Array.isArray(p) ? `<ul>${p.map((li) => `<li>${li}</li>`).join('')}</ul>` : `<p>${p}</p>`)).join('')}`).join('\n')}
+</main>${foot()}`,
+});
+
+export const terms = () => legal('Terms of Service', '19 December 2026', [
+  ['Who we are', `Shop68 is run by ${esc(legalName())} (“Shop68”, “we”, “us”). Shop68 lets businesses in Nigeria (“store owners”) make an online store where their customers can order, book and pay. These terms are between Shop68 and store owners. By opening a store you agree to them.`],
+  ['Your account', 'You must be 18 or older and give true details. Keep your password private: you are responsible for what happens in your account. Tell us at once if you think someone else has used it.'],
+  ['Your store and what you sell', 'You are the seller. Your products, services, prices, delivery, refunds and the promises you make to customers are yours, not Shop68\'s. You must have the right to sell what you list and to use the photos and words you upload.',
+    'You may not use Shop68 to sell or advertise:', ['anything illegal in Nigeria, including drugs, weapons, and stolen or counterfeit goods', 'adult or sexual services, gambling, or investment and “double your money” schemes', 'medicines that need a prescription, or anything that claims to cure disease', 'anything that deceives customers, such as fake reviews, fake discounts or goods you do not have'],
+    'We may hide, pause or close a store that breaks these terms, puts customers at risk or gets serious complaints. Where we can, we will tell you first and give you a chance to fix it.'],
+  ['Payments', 'Customers pay you directly: on delivery, by bank transfer to your account, or through your own Paystack account. Shop68 does not hold your customers\' money. Paystack\'s own terms and fees apply to payments made through Paystack. Always confirm a transfer in your bank app before you deliver: screenshots and alerts can be faked.'],
+  ['Plans and billing', `The Free plan costs nothing. Pro is paid in advance for one or twelve months through Paystack, and starts as soon as the payment is confirmed. It does not renew by itself. When it ends, your store moves back to Free: Paystack checkout and the WhatsApp assistant switch off, and you can't add more than the Free limit, but nothing you have already added is deleted. We do not refund time already paid for, unless the law requires it or we have made a mistake. We will give at least 30 days' notice of a price change, and it will not affect time you have already paid for.`],
+  ['The WhatsApp assistant', 'The assistant writes replies from your store\'s details and the notes you give it. It can make mistakes. You are responsible for the messages sent from your WhatsApp number, for following WhatsApp\'s and Meta\'s rules, and for checking chats it hands to you.'],
+  ['Customers\' information', 'You will receive your customers\' names, phone numbers and addresses. Use them only to serve those customers, keep them safe, and follow the Nigeria Data Protection Act 2023. Do not send customers marketing they have not agreed to.'],
+  ['Our service', 'We work to keep Shop68 running and safe, but we cannot promise it will never be slow, unavailable or free of errors. We may change features over time. As far as the law allows, Shop68 is not responsible for lost sales, lost profits or indirect losses, and our total responsibility to you is limited to what you paid us in the three months before the problem.'],
+  ['Closing your store', `You can stop using Shop68 at any time. To delete your store and its data, message us on ${contact()}. We may keep records we must keep by law, such as payment records.`],
+  ['Changes and law', 'We may update these terms. If a change is important we will tell you in your dashboard or by email before it applies. These terms are governed by the laws of the Federal Republic of Nigeria.'],
+  ['Contact', `Questions? Message us on ${contact()}.`],
+]);
+
+export const privacy = () => legal('Privacy Policy', '19 December 2026', [
+  ['Summary', 'We collect what we need to run your store and your customers\' orders, we keep it safe, and we do not sell it. This policy explains what we collect, why, and your rights under the Nigeria Data Protection Act 2023.'],
+  ['Store owners: what we collect', ['your name, phone number, email address and password (stored only as a scrambled hash we cannot read)', 'your business details, products, photos, prices, opening hours and bank details for transfers', 'your Paystack and WhatsApp keys, stored encrypted', 'records of your Shop68 plan payments', 'basic technical data, such as your internet address, to keep the service secure']],
+  ['Customers: what we collect', ['the name, phone number, optional email, delivery address and notes you enter when you order or book', 'what you ordered or booked and how you chose to pay', 'messages you send to a store\'s WhatsApp number, if that store uses the Shop68 assistant'],
+    'When you order from a store, that store owner receives your details to serve you. The store owner is responsible for how they use them.'],
+  ['Why we use it', ['to show stores, take orders and bookings, and send receipts and alerts', 'to process payments through Paystack and plan payments to Shop68', 'to reset passwords and keep accounts secure', 'to answer support messages', 'to meet legal duties, such as keeping financial records']],
+  ['Who we share it with', 'Only the services we need to run Shop68, under their own security and privacy terms:', ['Paystack, for payments', 'Meta (WhatsApp), for stores that connect the assistant', 'Anthropic, which provides the AI that drafts assistant replies; it receives the store\'s details and the recent messages in that chat', 'our hosting, database and email providers'],
+    'Some of these providers store data outside Nigeria. We use them only with appropriate safeguards, as the Nigeria Data Protection Act allows. We share information with authorities only when the law requires it.'],
+  ['How long we keep it', 'We keep account and store data while the store is open. When a store is deleted we remove its data within 30 days, except records we must keep by law (for example, payment records, usually for six years).'],
+  ['Your rights', `You can ask to see, correct or delete your information, ask us to stop using it, or ask for a copy. Message us on ${contact()}. If you are a customer of a store, you can also contact the store directly. If you are not happy with our answer, you can complain to the Nigeria Data Protection Commission.`],
+  ['Cookies', 'We use one cookie to keep store owners logged in. Stores keep your cart on your own device. We do not use advertising cookies.'],
+  ['Security', 'We use encrypted connections, scramble passwords, encrypt payment and WhatsApp keys, and limit who can reach our systems. No service is perfectly secure, so if we learn of a breach that affects you, we will tell you and the regulator as the law requires.'],
+  ['Changes', 'If we change this policy in an important way, we will say so here and, for store owners, in the dashboard or by email.'],
+]);

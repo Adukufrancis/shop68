@@ -1,0 +1,235 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { createApp } from '../server.js';
+import { makeDb } from '../db.js';
+import { FREE_LIMIT, proPriceKobo } from '../plans.js';
+
+// Its own database, so it can run beside the other test files.
+const URL_ = process.env.TEST_DATABASE_URL3 || 'postgres://shop:shop@127.0.0.1:5432/shop68_test3';
+const NOW = new Date('2026-12-21T09:00:00Z');
+const PLATFORM_SK = 'sk_test_' + 'p'.repeat(32);
+let db, server, base;
+const mails = [], started = [], paidRefs = new Map();
+
+const fakeFetch = async (url, opts = {}) => {
+  const u = String(url);
+  if (u.endsWith('/transaction/initialize')) {
+    const b = JSON.parse(opts.body); started.push({ ...b, auth: opts.headers.Authorization });
+    return { ok: true, status: 200, json: async () => ({ status: true, data: { authorization_url: `https://checkout.paystack.com/${b.reference}` } }) };
+  }
+  const m = u.match(/\/transaction\/verify\/(.+)$/);
+  if (m) {
+    const ref = decodeURIComponent(m[1]), amt = paidRefs.get(ref);
+    return { ok: true, status: 200, json: async () => ({ status: true, data: { status: amt ? 'success' : 'abandoned', currency: 'NGN', amount: amt || 0 } }) };
+  }
+  throw new Error('unexpected fetch ' + u);
+};
+
+before(async () => {
+  Object.assign(process.env, { PAYSTACK_SECRET_KEY: PLATFORM_SK, HQ_PHONES: '0809 999 0000', PUBLIC_URL: 'https://shop68.test' });
+  db = makeDb(URL_);
+  await db.pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  const app = await createApp({ db, secret: 'test-secret-0123456789', now: () => NOW, fetchImpl: fakeFetch, sweepEvery: 0, send: async (m) => { mails.push(m); return true; } });
+  server = app.listen(0); base = `http://127.0.0.1:${server.address().port}`;
+});
+after(async () => { server.close(); await db.close(); });
+
+function browser() {
+  let cookie = '';
+  const go = async (method, path, form, headers = {}) => {
+    const r = await fetch(base + path, { method, redirect: 'manual',
+      headers: { ...(cookie && { cookie }), ...(form && { 'content-type': 'application/x-www-form-urlencoded' }), ...headers }, body: form && new URLSearchParams(form) });
+    const set = r.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+    return { status: r.status, location: r.headers.get('location') || '', text: await r.text() };
+  };
+  return { get: (p) => go('GET', p), post: (p, f, h) => go('POST', p, f, h), cookie: () => cookie, setCookie: (c) => { cookie = c; } };
+}
+async function signup(phone, slug, extra = {}) {
+  const b = browser();
+  // Each sign-up from its own address, as real owners would be (sign-ups are limited per address).
+  const r = await b.post('/signup', { name: 'Ngozi Eze', phone, business: slug, slug, mode: 'products', password: 'password123', agree: 'on', ...extra }, { 'x-forwarded-for': `10.0.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` });
+  assert.equal(r.status, 302, r.text.slice(0, 200));
+  return b;
+}
+const wait = () => new Promise((r) => setTimeout(r, 60));
+
+test('sign up needs the terms; legal pages, robots and sitemap are there', async () => {
+  let r = await browser().post('/signup', { name: 'A', phone: '08030000001', business: 'Ade', slug: 'adeshop', mode: 'products', password: 'password123' });
+  assert.equal(r.status, 400); assert.match(r.text, /agree to the Terms/);
+  r = await browser().post('/signup', { name: 'A', phone: '08030000001', business: 'Ade', slug: 'adeshop', mode: 'products', password: 'password123', agree: 'on', email: 'not-an-email' });
+  assert.match(r.text, /email address does not look right/);
+  for (const p of ['/terms', '/privacy']) assert.match((await browser().get(p)).text, /Nigeria Data Protection/);
+  assert.match((await browser().get('/robots.txt')).text, /Disallow: \/admin/);
+  await signup('08030000002', 'sitemapshop');
+  assert.match((await browser().get('/sitemap.xml')).text, /sitemapshop/);
+  assert.equal((await browser().post('/signup', { name: 'A', phone: '08030000003', business: 'X', slug: 'forgot', mode: 'products', password: 'password123', agree: 'on' })).status, 400, 'reserved links');
+});
+
+test('forgot password: emailed code, limited tries, old sessions signed out', async () => {
+  const old = await signup('08031230000', 'ngozistyles', { email: 'ngozi@example.com' });
+  assert.equal((await old.get('/admin')).status, 200);
+  // Unknown numbers get the same answer and no email.
+  let r = await browser().post('/forgot', { phone: '08039999999' });
+  assert.match(r.location, /^\/reset\?phone=/); assert.equal(mails.length, 0);
+  r = await browser().post('/forgot', { phone: '0803 123 0000' });
+  assert.match(r.location, /^\/reset\?phone=2348031230000/);
+  assert.equal(mails.at(-1).to, 'ngozi@example.com');
+  const code = mails.at(-1).subject.match(/(\d{6})/)[1];
+  assert.ok(!(await db.one('SELECT token_hash FROM resets ORDER BY id DESC LIMIT 1')).token_hash.includes(code), 'codes are stored hashed');
+  const b = browser();
+  const wrong = code === '000000' ? '111111' : '000000';
+  r = await b.post('/reset', { phone: '08031230000', code: wrong, password: 'newpassword1' });
+  assert.equal(r.status, 400); assert.match(r.text, /not right/);
+  r = await b.post('/reset', { phone: '08031230000', code, password: 'short' });
+  assert.match(r.text, /at least 8/);
+  r = await b.post('/reset', { phone: '08031230000', code, password: 'newpassword1' });
+  assert.equal(r.status, 302); assert.match(r.location, /^\/admin\?msg=/);
+  assert.equal((await b.get('/admin')).status, 200, 'logged in with the new password');
+  assert.equal((await old.get('/admin')).location, '/login', 'the old session is signed out');
+  r = await browser().post('/reset', { phone: '08031230000', code, password: 'another-one' });
+  assert.equal(r.status, 400, 'a code works once');
+  assert.equal((await browser().post('/login', { phone: '08031230000', password: 'password123' })).status, 401);
+  assert.equal((await browser().post('/login', { phone: '08031230000', password: 'newpassword1' })).status, 302);
+
+  // Five wrong codes and the code is dead, even if the sixth is right.
+  await browser().post('/forgot', { phone: '08031230000' });
+  const code2 = mails.at(-1).subject.match(/(\d{6})/)[1];
+  const bad = code2 === '222222' ? '333333' : '222222';
+  for (let i = 0; i < 5; i++) await db.q('UPDATE resets SET tries = tries + 1 WHERE NOT used');
+  r = await browser().post('/reset', { phone: '08031230000', code: code2, password: 'newpassword2' });
+  assert.match(r.text, /Too many wrong codes/); void bad;
+});
+
+test('new orders email the owner; online ones only once paid; alerts can be turned off', async () => {
+  const o = await signup('08032220000', 'kemikitchen', { email: 'kemi@example.com' });
+  let r = await o.post('/admin/catalog/new', { name: 'Jollof', price: '3500', available: 'on' });
+  const id = Number(r.location.match(/\/(\d+)\?/)[1]);
+  const before = mails.length;
+  r = await browser().post('/kemikitchen/checkout', { cart: JSON.stringify([{ id, qty: 2 }]), name: 'Tunde', phone: '08050000000', pay: 'delivery' });
+  assert.equal(r.status, 303);
+  await wait();
+  const m = mails.at(-1);
+  assert.equal(mails.length, before + 1);
+  assert.equal(m.to, 'kemi@example.com'); assert.match(m.subject, /New order [A-Z0-9]{6}: N7,000 from Tunde/);
+  assert.match(m.lines.join(' '), /2 x Jollof/); assert.match(m.link.href, /^https:\/\/shop68\.test\/admin\/sales\/\d+$/);
+  // Online: no email while waiting for Paystack, one email once it's paid (callback and webhook both arrive).
+  await db.q("UPDATE businesses SET plan = 'pro', plan_until = $1 WHERE slug = 'kemikitchen'", [new Date(+NOW + 86400000 * 30)]);
+  const PK = 'pk_test_' + 'k'.repeat(32), SK = 'sk_test_' + 'k'.repeat(32);
+  assert.match((await o.post('/admin/payments', { pay_delivery: 'on', pay_online: 'on', paystack_public: PK, paystack_secret: SK })).location, /msg=/);
+  r = await browser().post('/kemikitchen/checkout', { cart: JSON.stringify([{ id, qty: 1 }]), name: 'Ola', phone: '08050000002', pay: 'online' });
+  assert.match(r.location, /checkout\.paystack\.com/);
+  await wait();
+  assert.equal(mails.length, before + 1, 'not yet: waiting for payment');
+  const ref = started.at(-1).reference; paidRefs.set(ref, started.at(-1).amount);
+  await browser().get(`/kemikitchen/paid?reference=${ref}`);
+  await browser().get(`/kemikitchen/paid?reference=${ref}`);
+  await wait();
+  assert.equal(mails.length, before + 2); assert.match(mails.at(-1).lines.join(' '), /Paid with Paystack/);
+  // Delivery: each area has its own fee, and big orders can deliver free.
+  await o.post('/admin/areas', { name: 'Wuse 2', fee: '1500' });
+  await o.post('/admin/areas', { name: 'Gwarinpa', fee: '3000' });
+  const areas = await db.q("SELECT a.id, a.name FROM delivery_areas a JOIN businesses b ON b.id = a.business_id WHERE b.slug = 'kemikitchen' ORDER BY a.fee_kobo");
+  const page = (await browser().get('/kemikitchen/checkout')).text;
+  assert.match(page, /Wuse 2<\/b><em data-area-fee="150000">₦1,500/); assert.match(page, /Gwarinpa<\/b><em data-area-fee="300000">₦3,000/);
+  const order = async (qty, area) => { await browser().post('/kemikitchen/checkout', { cart: JSON.stringify([{ id, qty }]), name: 'Ade', phone: '08050000009', pay: 'delivery', area: area.id, address: '1 Road' }); return db.one('SELECT delivery_kobo, total_kobo FROM orders ORDER BY id DESC LIMIT 1'); };
+  assert.equal((await order(1, areas[0])).delivery_kobo, 150000);
+  assert.equal((await order(1, areas[1])).delivery_kobo, 300000);
+  assert.match(decodeURIComponent((await o.post('/admin/delivery', { free_from: '10000' })).location), /from ₦10,000 now deliver free/);
+  assert.equal((await order(2, areas[1])).delivery_kobo, 300000, 'under the threshold still pays');
+  const big = await order(3, areas[1]);
+  assert.equal(big.delivery_kobo, 0); assert.equal(big.total_kobo, 1050000);
+  assert.match((await browser().get('/kemikitchen')).text, /Free delivery on orders from ₦10,000/);
+  await wait(); mails.length = before + 2;
+  // Settings: turn alerts off.
+  await o.post('/admin/settings', { name: 'kemikitchen', email: 'kemi@example.com', open1: 'on', from1: '09:00', to1: '18:00' });
+  r = await browser().post('/kemikitchen/checkout', { cart: JSON.stringify([{ id, qty: 1 }]), name: 'Bisi', phone: '08050000001', pay: 'delivery' });
+  await wait();
+  assert.equal(mails.length, before + 2, 'no email with alerts off');
+});
+
+test(`free plan holds ${FREE_LIMIT} products; Pro is bought with Shop68's Paystack, once per payment`, async () => {
+  const o = await signup('08033330000', 'tobigadgets');
+  for (let i = 0; i < FREE_LIMIT; i++) await db.q("INSERT INTO items (business_id, name, price_kobo) SELECT id, $1, 100000 FROM businesses WHERE slug = 'tobigadgets'", [`Phone ${i}`]);
+  let r = await o.get('/admin/catalog/new');
+  assert.match(decodeURIComponent(r.location), /free plan holds 15/);
+  r = await o.post('/admin/catalog/new', { name: 'One more', price: '1000', available: 'on' });
+  assert.match(decodeURIComponent(r.location), /free plan holds/);
+  assert.match((await o.get('/admin/plan')).text, /Go Pro with Paystack/);
+
+  // No email yet: asked for one, then sent to Paystack with Shop68's own key.
+  r = await o.post('/admin/plan', { months: '12' });
+  assert.match(decodeURIComponent(r.location), /Add your email/);
+  r = await o.post('/admin/plan', { months: '12', email: 'Tobi@Example.com' });
+  assert.equal(r.status, 303); assert.match(r.location, /checkout\.paystack\.com\/P68/);
+  const s = started.at(-1);
+  assert.equal(s.auth, `Bearer ${PLATFORM_SK}`); assert.equal(s.amount, proPriceKobo() * 10); assert.equal(s.email, 'tobi@example.com');
+  assert.match(s.callback_url, /\/admin\/plan\/paid$/);
+
+  // Coming back before Paystack confirms does nothing.
+  r = await o.get(`/admin/plan/paid?reference=${s.reference}`);
+  assert.match(decodeURIComponent(r.location), /has not confirmed/);
+  paidRefs.set(s.reference, s.amount);
+  r = await o.get(`/admin/plan/paid?reference=${s.reference}`);
+  assert.match(decodeURIComponent(r.location), /You are on Pro/);
+  let b = await db.one("SELECT plan, plan_until FROM businesses WHERE slug = 'tobigadgets'");
+  assert.equal(b.plan, 'pro');
+  const until = new Date(b.plan_until);
+  assert.equal(until.getUTCFullYear(), 2027); assert.equal(until.getUTCMonth(), 11);
+  // The signed webhook for the same payment adds nothing more; an unsigned one is refused.
+  const raw = JSON.stringify({ event: 'charge.success', data: { reference: s.reference, amount: s.amount, currency: 'NGN' } });
+  const sig = crypto.createHmac('sha512', PLATFORM_SK).update(raw).digest('hex');
+  const hook = (signature) => fetch(base + '/hooks/paystack-shop68', { method: 'POST', headers: { 'content-type': 'application/json', 'x-paystack-signature': signature }, body: raw });
+  assert.equal((await hook('nope')).status, 401);
+  assert.equal((await hook(sig)).status, 200);
+  b = await db.one("SELECT plan_until FROM businesses WHERE slug = 'tobigadgets'");
+  assert.equal(+new Date(b.plan_until), +until);
+  // Pro: no limit, Paystack and the assistant can be switched on.
+  assert.match((await o.post('/admin/catalog/new', { name: 'One more', price: '1000', available: 'on' })).location, /msg=/);
+  assert.match((await o.get('/admin/plan')).text, /You're on Pro/);
+
+  // A second purchase stacks on top, paid by webhook only (the owner closed the page).
+  r = await o.post('/admin/plan', { months: '1' });
+  const s2 = started.at(-1);
+  const raw2 = JSON.stringify({ event: 'charge.success', data: { reference: s2.reference, amount: s2.amount, currency: 'NGN' } });
+  await fetch(base + '/hooks/paystack-shop68', { method: 'POST', headers: { 'x-paystack-signature': crypto.createHmac('sha512', PLATFORM_SK).update(raw2).digest('hex') }, body: raw2 });
+  b = await db.one("SELECT plan_until FROM businesses WHERE slug = 'tobigadgets'");
+  assert.equal(new Date(b.plan_until).getUTCMonth(), 0, 'one more month: January 2028');
+
+  // When Pro runs out, Paystack drops out of checkout without the owner doing anything.
+  await db.q("UPDATE businesses SET pay_online = true, paystack_public = 'pk_test_x', paystack_secret_enc = 'x', plan_until = $2 WHERE slug = $1", ['tobigadgets', new Date(+NOW - 1000)]);
+  const page = await browser().get('/tobigadgets/checkout');
+  assert.doesNotMatch(page.text, /value="online"/);
+});
+
+test('HQ: only the team; pause a store, give Pro, make a reset link', async () => {
+  const shop = await signup('08034440000', 'amakabeauty');
+  assert.equal((await shop.get('/hq')).status, 404, 'store owners cannot see HQ');
+  assert.equal((await browser().get('/hq')).status, 404);
+  const team = await signup('08099990000', 'shop68team');
+  let r = await team.get('/hq?q=amaka');
+  assert.equal(r.status, 200); assert.match(r.text, /amakabeauty/); assert.doesNotMatch(r.text, /tobigadgets/);
+  assert.match((await team.get('/hq?q=0803 444 0000')).text, /amakabeauty/, 'search by phone as people type it');
+  const id = (await db.one("SELECT id, owner_id FROM businesses WHERE slug = 'amakabeauty'"));
+
+  r = await team.post(`/hq/b/${id.id}/suspend`, { on: '1' });
+  assert.match(decodeURIComponent(r.location), /suspended/);
+  assert.equal((await browser().get('/amakabeauty')).status, 503);
+  assert.match((await shop.get('/admin')).text, /paused by Shop68/);
+  await team.post(`/hq/b/${id.id}/suspend`, { on: '0' });
+  assert.equal((await browser().get('/amakabeauty')).status, 200);
+
+  r = await team.post(`/hq/b/${id.id}/plan`, { months: '3' });
+  assert.match(decodeURIComponent(r.location), /3 months of Pro/);
+  assert.equal((await db.one('SELECT plan FROM businesses WHERE id = $1', [id.id])).plan, 'pro');
+
+  r = await team.post(`/hq/o/${id.owner_id}/reset`, {});
+  const link = r.text.match(/https?:\/\/[^\s<"]+\/reset\/t\/[\w-]+/)[0];
+  const path = new URL(link).pathname;
+  const b = browser();
+  assert.equal((await b.get(path)).status, 200);
+  r = await b.post(path, { password: 'brandnewpass' });
+  assert.match(r.location, /^\/admin/);
+  assert.equal((await b.get(path)).status, 410, 'a link works once');
+  assert.equal((await shop.get('/admin')).location, '/login', 'the owner is signed out elsewhere');
+});

@@ -3,6 +3,7 @@ import * as L from '../lib.js';
 import * as A from '../views/admin.js';
 import { storeFacts, systemPrompt, draftReply } from '../agent.js';
 import { signedByMeta, sendText, incoming } from '../whatsapp.js';
+import { isPro } from '../plans.js';
 
 const WINDOW = 24 * 3600 * 1000;   // WhatsApp: free-form replies only within 24 hours of the customer's last message
 
@@ -25,7 +26,8 @@ export function mountAssistant(app, { db, h, mustOwn, secret, now, host, fetchIm
     const body = m.text ? L.clip(m.text, 2000) : `[${m.kind || 'message'}]`;
     const saved = await db.one('INSERT INTO wa_messages (chat_id, author, body, wa_id) VALUES ($1, $2, $3, $4) ON CONFLICT (wa_id) DO NOTHING RETURNING id', [chat.id, 'customer', body, m.id]);
     if (!saved) return;                                   // WhatsApp sent the same message twice
-    if (!b.ai_on || chat.mode === 'owner' || !perCustomer(`${b.id}:${m.from}`)) return;
+    // The assistant works for Pro stores that aren't suspended; chats are still saved for the owner either way.
+    if (!b.ai_on || b.suspended || !isPro(b, now()) || chat.mode === 'owner' || !perCustomer(`${b.id}:${m.from}`)) return;
     let answer;
     if (!m.text) answer = { reply: 'Thanks! I can only read text messages for now. Please type your question, and I’ll help.', handoff: false };
     else {
@@ -58,7 +60,7 @@ export function mountAssistant(app, { db, h, mustOwn, secret, now, host, fetchIm
   }));
 
   // ---- admin
-  const ctx = (req, extra = {}) => ({ owner: req.owner, biz: req.biz, host: host(req), msg: req.query.msg, err: req.query.err, ...extra });
+  const ctx = (req, extra = {}) => ({ owner: req.owner, biz: req.biz, host: host(req), msg: req.query.msg, err: req.query.err, now: now(), ...extra });
   const go = (res, path, msg, err) => res.redirect(`${path}?${msg ? `msg=${encodeURIComponent(msg)}` : `err=${encodeURIComponent(err)}`}`);
 
   app.get('/admin/assistant', mustOwn, h(async (req, res) => {
@@ -72,6 +74,7 @@ export function mountAssistant(app, { db, h, mustOwn, secret, now, host, fetchIm
     const wa = v.wa_number ? L.phone(v.wa_number) : '';
     if (wa === null) return go(res, '/admin/assistant', null, 'Enter the WhatsApp number in Nigerian format, like 0803 123 4567.');
     const sealed = token ? L.seal(token, secret) : b.wa_token_enc;
+    if (v.ai_on === 'on' && !isPro(b, now())) return go(res, '/admin/assistant', null, 'The WhatsApp assistant is part of Shop68 Pro. Go Pro under Plan, then switch it on.');
     if (v.ai_on === 'on' && !(phoneId && sealed)) return go(res, '/admin/assistant', null, 'Connect your WhatsApp number first (phone number ID and access token).');
     try {
       await db.q('UPDATE businesses SET wa_phone_id = $2, wa_token_enc = $3, wa_number = $4, ai_on = $5, ai_notes = $6 WHERE id = $1',

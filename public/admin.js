@@ -36,3 +36,20 @@ document.addEventListener('change', async (e) => {
     alert(err.message || 'That photo could not be used. Try another one.');
   }
 });
+
+// Saving: the button shows it's working, so a slow connection never looks like nothing happened.
+document.addEventListener('submit', (e) => {
+  const f = e.target, b = e.submitter || f.querySelector('button:not([type=button])');
+  if (e.defaultPrevented || f.method !== 'post' || f.hasAttribute('data-try-form') || !b) return;
+  setTimeout(() => { b.classList.add('busy'); b.dataset.was = b.textContent; b.disabled = true; }, 0);
+});
+// Back/forward cache: undo the busy state if the page comes back.
+addEventListener('pageshow', () => document.querySelectorAll('.busy').forEach((b) => { b.classList.remove('busy'); b.disabled = false; }));
+// Success message: a toast that slides in, then the URL loses ?msg= so a refresh doesn't show it again.
+const ok = document.querySelector('.flash:not(.err)');
+if (ok) {
+  ok.classList.add('toast');
+  setTimeout(() => ok.classList.add('leave'), 4200);
+  const u = new URL(location.href);
+  if (u.searchParams.has('msg')) { u.searchParams.delete('msg'); history.replaceState(null, '', u); }
+}

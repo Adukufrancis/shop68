@@ -3,11 +3,34 @@ const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => 
 const naira = (k) => '₦' + (k / 100).toLocaleString('en-NG', { maximumFractionDigits: 2 });
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Category tabs
-$$('.cats button').forEach((b) => b.addEventListener('click', () => {
-  $$('.cats button').forEach((x) => x.setAttribute('aria-selected', x === b));
-  $$('.grid li').forEach((li) => { li.hidden = Boolean(b.dataset.cat) && li.dataset.cat !== b.dataset.cat; });
-}));
+// Shop tools: category, search and sort work together on the grid.
+const gridEl = $('[data-grid]');
+if (gridEl) {
+  let cat = '';
+  const apply = (animate = true) => {
+    const q = ($('[data-search]') || {}).value?.trim().toLowerCase() || '', sort = ($('[data-sort]') || {}).value || '';
+    const lis = $$('li', gridEl);
+    let shown = 0;
+    lis.forEach((li) => { li.hidden = (cat && li.dataset.cat !== cat) || (q && !li.dataset.name.includes(q) && !li.dataset.cat.toLowerCase().includes(q)); if (!li.hidden) shown++; });
+    const by = { low: (a, b) => a.dataset.price - b.dataset.price, high: (a, b) => b.dataset.price - a.dataset.price, new: (a, b) => b.dataset.id - a.dataset.id }[sort] || ((a, b) => a.dataset.i - b.dataset.i);
+    const go = () => lis.sort(by).forEach((li) => gridEl.appendChild(li));
+    // Cards glide to their new places where the browser supports it.
+    if (animate && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      lis.forEach((li) => { li.style.viewTransitionName = `card-${li.dataset.id}`; });
+      document.startViewTransition(go).finished.finally(() => lis.forEach((li) => { li.style.viewTransitionName = ''; }));
+    } else go();
+    $('[data-none]').hidden = shown > 0;
+  };
+  $$('.cats button').forEach((b) => b.addEventListener('click', () => {
+    $$('.cats button').forEach((x) => x.setAttribute('aria-selected', x === b));
+    cat = b.dataset.cat; apply();
+  }));
+  const sIn = $('[data-search]'), sSel = $('[data-sort]');
+  if (sIn) sIn.addEventListener('input', () => apply(false));
+  if (sSel) sSel.addEventListener('change', apply);
+  const open = $('[data-search-open]');
+  if (open && sIn) open.addEventListener('click', () => { sIn.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => sIn.focus({ preventScroll: true }), 350); });
+}
 // Product photos
 $$('[data-show]').forEach((b) => b.addEventListener('click', () => {
   $('[data-main]').src = b.dataset.show;
@@ -50,6 +73,13 @@ const subtotal = () => cart.reduce((n, l) => n + l.price * l.qty, 0);
 function render() {
   const n = cart.reduce((a, l) => a + l.qty, 0);
   $$('[data-cart-count]').forEach((s) => { s.textContent = n; s.dataset.n = n; });
+  $$('[data-cart-total]').forEach((s) => { s.textContent = naira(subtotal()); });
+  const bar = $('[data-cart-bar]'); if (bar) bar.hidden = !n;
+  // Cards: "Add" turns into − 2 + once it's in the cart.
+  $$('[data-buy]').forEach((box) => {
+    const q = (cart.find((l) => l.id === Number(box.dataset.buy)) || {}).qty || 0;
+    $('.add', box).hidden = q > 0; $('.mini', box).hidden = !q; $('[data-q]', box).textContent = q;
+  });
   const lines = $('[data-cart-lines]');
   if (lines) {
     lines.innerHTML = linesHtml(true);
@@ -61,10 +91,16 @@ function render() {
   if (form) {
     $('[data-cart-field]').value = JSON.stringify(cart.map((l) => ({ id: l.id, qty: l.qty })));
     $('[data-sum-lines]').innerHTML = linesHtml(false) || '<li class="empty">Your cart is empty.</li>';
-    const area = $('[data-fees]'), fee = area && area.selectedOptions[0] && area.selectedOptions[0].dataset.fee ? Number(area.selectedOptions[0].dataset.fee) : area ? null : 0;
-    $('[data-sum-sub]').textContent = naira(subtotal());
-    $('[data-sum-fee]').textContent = fee == null ? 'Choose area' : naira(fee);
-    $('[data-sum-total]').textContent = naira(subtotal() + (fee || 0));
+    // Each area has its own fee; big orders can deliver free (the server applies the same rule).
+    const sub = subtotal(), free = Number(form.dataset.free) || 0, isFree = free > 0 && sub >= free;
+    const hasAreas = $$('input[name=area]').length > 0, picked = $('input[name=area]:checked');
+    const fee = !hasAreas ? 0 : picked ? (isFree ? 0 : Number(picked.dataset.fee)) : null;
+    $$('[data-area-fee]').forEach((em) => { em.textContent = isFree ? 'Free' : naira(Number(em.dataset.areaFee)); em.classList.toggle('free', isFree); });
+    const left = $('[data-free-left]');
+    if (left) left.textContent = isFree ? 'Your order qualifies.' : `Add ${naira(free - sub)} more to get it.`;
+    $('[data-sum-sub]').textContent = naira(sub);
+    $('[data-sum-fee]').textContent = fee == null ? 'Choose area' : fee === 0 && hasAreas ? 'Free' : naira(fee);
+    $('[data-sum-total]').textContent = naira(sub + (fee || 0));
     $('[data-place]').disabled = !cart.length;
   }
 }
@@ -77,8 +113,8 @@ document.addEventListener('click', (e) => {
     const id = Number(add.dataset.add), have = (cart.find((l) => l.id === id) || {}).qty || 0;
     const qty = add.hasAttribute('data-from-qty') ? parseInt($('[data-qty]').value, 10) || 1 : 1;
     setQty(id, have + qty);
-    if (add.classList.contains('add')) { add.textContent = 'Added'; add.classList.add('done'); setTimeout(() => { add.textContent = 'Add'; add.classList.remove('done'); }, 1200); }
-    else openCart();
+    fly(add);
+    if (!add.classList.contains('add')) openCart();
     return;
   }
   const inc = e.target.closest('[data-inc]'), dec = e.target.closest('[data-dec]');
@@ -88,8 +124,26 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-cart-close]') || e.target === drawer) closeCart();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCart(); });
-document.addEventListener('change', (e) => { if (e.target.matches('[data-fees]')) render(); });
+document.addEventListener('change', (e) => { if (e.target.matches('input[name=area]')) render(); });
+// Long area lists: type to filter.
+const find = $('[data-area-find]');
+if (find) find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(); $$('[data-area-name]').forEach((l) => { l.hidden = Boolean(q) && !l.dataset.areaName.includes(q) && !l.querySelector('input').checked; }); });
 render();
+
+// A dot flies from the button to the cart, and the cart count bumps.
+function fly(from) {
+  const to = [...document.querySelectorAll('.cart-btn, [data-cart-bar]')].find((el) => el.offsetParent);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bump = () => $$('[data-cart-count]').forEach((c) => { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); });
+  if (!to || reduce || !from.animate) return bump();
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const dot = document.createElement('i'); dot.className = 'fly';
+  dot.style.left = `${a.left + a.width / 2 - 9}px`; dot.style.top = `${a.top + a.height / 2 - 9}px`;
+  document.body.appendChild(dot);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  dot.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: `translate(${dx * 0.5}px, ${dy - 80}px) scale(1.15)`, offset: 0.5 }, { transform: `translate(${dx}px, ${dy}px) scale(.4)`, opacity: 0.6 }],
+    { duration: 650, easing: 'cubic-bezier(.5,0,.3,1)' }).finished.then(() => { dot.remove(); bump(); });
+}
 
 // 3D tilt on product photos (mouse only): the card turns toward the pointer.
 if (matchMedia('(pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

@@ -30,6 +30,7 @@ export async function storeFacts(db, b, { now = new Date(), host = '' } = {}) {
   ];
   if (b.mode !== 'bookings') {
     lines.push(areas.length ? `Delivery areas and fees: ${areas.map((a) => `${a.name} ${L.naira(a.fee_kobo)}`).join('; ')}. Other areas: not listed, so the owner must confirm.` : 'Delivery: none listed; customers pick up at the address.');
+    if (areas.length && b.free_delivery_kobo) lines.push(`Free delivery to any listed area for orders of ${L.naira(b.free_delivery_kobo)} or more (before delivery).`);
     if (b.mode === 'food') lines.push(`Order cut-off: orders by ${L.clock(L.hm(b.order_cutoff) ?? 1080)} are for the next day; later orders are for the day after.`);
     lines.push(`${b.mode === 'food' ? 'Menu' : 'Products'} (price in naira; only these exist):`);
     for (const m of items) {

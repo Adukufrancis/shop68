@@ -1,11 +1,12 @@
 import express from 'express';
 import * as L from '../lib.js';
 import * as S from '../views/store.js';
+import { isPro } from '../plans.js';
 
 const HOLD_MINUTES = 30; // how long an unpaid online order or booking keeps its stock or time
 
 /** Order and booking rules shared by the store and the admin. */
-export function salesRules(db) {
+export function salesRules(db, { onNew = () => {} } = {}) {
   /** Cancel an order and put its stock back (once). */
   async function cancelOrder(businessId, id) {
     await db.tx(async (t) => {
@@ -22,13 +23,17 @@ export function salesRules(db) {
     await db.q("UPDATE bookings SET status = 'cancelled' WHERE status = 'awaiting_payment' AND created_at < $1", [cutoff]);
   }
   /** Mark paid after Paystack confirms. Safe to call twice (callback and webhook). */
+  // The owner hears about an online sale once, when it changes from waiting to new.
   async function markPaid(ref) {
-    const o = await db.one("UPDATE orders SET payment = 'paid', status = CASE WHEN status = 'awaiting_payment' THEN 'new' ELSE status END WHERE pay_ref = $1 AND status <> 'cancelled' RETURNING id", [ref]);
-    if (o) return true;
-    const b = await db.one("UPDATE bookings SET payment = CASE WHEN deposit_kobo < price_kobo THEN 'deposit_paid' ELSE 'paid' END, status = CASE WHEN status = 'awaiting_payment' THEN 'new' ELSE status END WHERE pay_ref = $1 AND status <> 'cancelled' RETURNING id", [ref]);
+    const o = await db.one(`WITH old AS (SELECT id, status FROM orders WHERE pay_ref = $1 AND status <> 'cancelled' FOR UPDATE)
+      UPDATE orders x SET payment = 'paid', status = CASE WHEN x.status = 'awaiting_payment' THEN 'new' ELSE x.status END FROM old WHERE x.id = old.id RETURNING x.id, old.status AS was`, [ref]);
+    if (o) { if (o.was === 'awaiting_payment') onNew('orders', o.id); return true; }
+    const b = await db.one(`WITH old AS (SELECT id, status FROM bookings WHERE pay_ref = $1 AND status <> 'cancelled' FOR UPDATE)
+      UPDATE bookings x SET payment = CASE WHEN x.deposit_kobo < x.price_kobo THEN 'deposit_paid' ELSE 'paid' END, status = CASE WHEN x.status = 'awaiting_payment' THEN 'new' ELSE x.status END FROM old WHERE x.id = old.id RETURNING x.id, old.status AS was`, [ref]);
+    if (b && b.was === 'awaiting_payment') onNew('bookings', b.id);
     return Boolean(b);
   }
-  return { cancelOrder, sweep, markPaid };
+  return { cancelOrder, sweep, markPaid, onNew };
 }
 
 export function mountStore(app, { db, h, secret, now, host, pay, sales, limit }) {
@@ -36,6 +41,7 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
     const slug = String(req.params.slug).toLowerCase();
     req.biz = L.slugOk(slug) ? await db.one('SELECT * FROM businesses WHERE slug = $1', [slug]) : null;
     if (!req.biz) return next('route');
+    if (req.biz.suspended) return res.status(503).send(S.closed(req.biz));
     if (!req.biz.published && req.owner?.id !== req.biz.owner_id) return res.status(503).send(S.closed(req.biz));
     next();
   });
@@ -44,7 +50,8 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
     db.q('SELECT * FROM items WHERE business_id = $1 AND available ORDER BY (stock IS NOT DISTINCT FROM 0), category, id', [b.id]),
     db.q('SELECT * FROM delivery_areas WHERE business_id = $1 ORDER BY fee_kobo, name', [b.id]),
   ]);
-  const methodsOf = (b) => [b.pay_online && b.paystack_public && b.paystack_secret_enc && 'online', b.pay_transfer && b.bank_account_no && 'transfer', b.pay_delivery && 'delivery'].filter(Boolean);
+  // Paystack is a Pro feature: when a plan runs out, the store falls back to its other ways to pay.
+  const methodsOf = (b) => [isPro(b, now()) && b.pay_online && b.paystack_public && b.paystack_secret_enc && 'online', b.pay_transfer && b.bank_account_no && 'transfer', b.pay_delivery && 'delivery'].filter(Boolean);
   const secretOf = (b) => L.unseal(b.paystack_secret_enc, secret);
   const email = (v, ph, req) => (L.emailOk(v) ? String(v).trim() : `customer.${ph}@${(process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL).host : req.hostname).replace(/:\d+$/, '')}`);
 
@@ -65,14 +72,14 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
   // ---------------------------------------------------------------- pages
   app.get('/:slug', loadBiz, h(async (req, res) => {
     const [services, items, areas] = await live(req.biz);
-    res.send(S.storefront({ biz: req.biz, services, items, areas, preview: req.query.preview === '1', now: now() }));
+    res.send(S.storefront({ biz: req.biz, services, items, areas, methods: methodsOf(req.biz), preview: req.query.preview === '1', now: now() }));
   }));
   app.get('/:slug/i/:id', loadBiz, h(async (req, res) => {
     const [, items] = await live(req.biz);
     const item = items.find((i) => String(i.id) === req.params.id);
     if (!item) return res.redirect(`/${req.biz.slug}`);
     const more = items.filter((i) => i.id !== item.id && i.stock !== 0).sort((a, b) => (b.category === item.category) - (a.category === item.category)).slice(0, 4);
-    res.send(S.itemPage({ biz: req.biz, item, items, more }));
+    res.send(S.itemPage({ biz: req.biz, item, items, more, areas: await db.q('SELECT * FROM delivery_areas WHERE business_id = $1 ORDER BY fee_kobo', [req.biz.id]), methods: methodsOf(req.biz) }));
   }));
 
   // ---------------------------------------------------------------- checkout (products and food)
@@ -122,12 +129,13 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
       if (short) return { error: short.stock ? `Only ${short.stock} ${short.name} left. Lower the number in your cart.` : `${short.name} just sold out. Remove it from your cart.` };
       const lines = rows.map((r) => ({ item_id: r.id, name: r.name, price_kobo: r.price_kobo, qty: want.get(r.id) }));
       for (const l of lines) await t.q('UPDATE items SET stock = stock - $2 WHERE id = $1 AND stock IS NOT NULL', [l.item_id, l.qty]);
-      const sub = lines.reduce((n, l) => n + l.price_kobo * l.qty, 0), fee = area ? area.fee_kobo : 0;
+      const sub = lines.reduce((n, l) => n + l.price_kobo * l.qty, 0), fee = L.deliveryFee(b, area, sub);
       return t.one(`INSERT INTO orders (business_id, items, subtotal_kobo, delivery_kobo, total_kobo, area_name, address, deliver_on, customer_name, customer_phone, customer_email, note, code, status, pay_method)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
       [b.id, JSON.stringify(lines), sub, fee, sub + fee, area?.name || '', area ? L.clip(v.address, 160) : '', day, name, ph, L.emailOk(v.email) ? v.email.trim() : '', L.clip(v.note, 200), code, method === 'online' ? 'awaiting_payment' : 'new', method]);
     });
     if (made.error) return fail(made.error);
+    if (made.status === 'new') sales.onNew('orders', made.id);
     if (method === 'online' && await startPayment(req, res, b, { table: 'orders', row: made, amount: made.total_kobo })) return;
     res.redirect(303, `/${b.slug}/o/${made.code}${method === 'online' ? '?err=pay' : ''}`);
   }));
@@ -231,6 +239,7 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
     });
     if (!made) return res.redirect(`/${b.slug}`);
     if (made.taken) return fail('Someone just took that time. Please choose another.');
+    if (made.status === 'new') sales.onNew('bookings', made.id);
     if (made.deposit_kobo && await startPayment(req, res, b, { table: 'bookings', row: made, amount: made.deposit_kobo })) return;
     res.redirect(303, `/${b.slug}/b/${made.code}${made.deposit_kobo ? '?err=pay' : ''}`);
   }));

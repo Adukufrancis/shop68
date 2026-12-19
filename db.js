@@ -173,4 +173,32 @@ CREATE TABLE IF NOT EXISTS wa_messages (
   at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS wa_messages_chat ON wa_messages (chat_id, at);
+-- Accounts: email for resets and alerts; session_v changes on a password reset, signing out every old session.
+ALTER TABLE owners ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
+ALTER TABLE owners ADD COLUMN IF NOT EXISTS alerts BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE owners ADD COLUMN IF NOT EXISTS session_v INT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS resets (
+  id SERIAL PRIMARY KEY,
+  owner_id INT NOT NULL REFERENCES owners(id) ON DELETE CASCADE,
+  token_hash TEXT UNIQUE NOT NULL,              -- a 6-digit emailed code, or a long link made by Shop68 support
+  expires_at TIMESTAMPTZ NOT NULL,
+  tries INT NOT NULL DEFAULT 0,
+  used BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Plans and the Shop68 team's controls
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free';
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS plan_until TIMESTAMPTZ;
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS suspended BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS free_delivery_kobo INT;   -- orders from this subtotal deliver free; null: never
+CREATE TABLE IF NOT EXISTS plan_payments (
+  id SERIAL PRIMARY KEY,
+  business_id INT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  ref TEXT UNIQUE NOT NULL,
+  months INT NOT NULL,
+  amount_kobo INT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  paid_at TIMESTAMPTZ
+);
 `;

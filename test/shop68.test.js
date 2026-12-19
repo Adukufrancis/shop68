@@ -50,10 +50,12 @@ function browser() {
 }
 async function owner(phone, slug, mode, extra = {}) {
   const b = browser();
-  const r = await b.post('/signup', { name: 'Owner ' + slug, phone, business: slug.toUpperCase(), slug, mode, password: 'password123', ...extra });
+  const r = await b.post('/signup', { name: 'Owner ' + slug, phone, business: slug.toUpperCase(), slug, mode, password: 'password123', agree: 'on', ...extra });
   assert.equal(r.status, 302, r.text.slice(0, 300));
   return b;
 }
+/** Give a store a year of Pro, as the Shop68 team or a payment would. */
+const pro = (slug) => db.q("UPDATE businesses SET plan = 'pro', plan_until = $2 WHERE slug = $1", [slug, new Date(+NOW + 365 * 86400000)]);
 const idFrom = (loc) => Number(loc.match(/\/(\d+)\?/)[1]);
 const codeFrom = (loc) => loc.match(/\/[ob]\/([A-Z0-9]{6})/)[1];
 
@@ -85,7 +87,7 @@ test('products: cart checkout uses server prices, counts stock down, and never o
   await o.post('/admin/areas', { name: 'Wuse 2', fee: '1500' });
   r = await browser().get('/adirehouse');
   assert.match(r.text, /Indigo two-piece/); assert.match(r.text, /₦40,000/); assert.match(r.text, /data-cat="Bags"/);
-  const area = (await browser().get('/adirehouse/checkout')).text.match(/<option value="(\d+)" data-fee/)[1];
+  const area = (await browser().get('/adirehouse/checkout')).text.match(/name="area" value="(\d+)" data-fee/)[1];
   const buy = (cart, extra = {}) => browser().post('/adirehouse/checkout', { cart: JSON.stringify(cart), name: 'Kemi', phone: '0701 222 3333', area, address: '12 Ademola St', pay: 'delivery', ...extra });
 
   r = await buy([{ id: set, qty: 1, price: 1 }, { id: tote, qty: 2 }]);   // the "price" sent by the browser is ignored
@@ -142,7 +144,10 @@ test('bank transfer: customer says they paid, owner checks and marks paid', asyn
 
 test('Paystack: pay online, verified with Paystack; webhooks must be signed; unpaid holds are released', async () => {
   const o = await owner('0803 000 0003', 'glowshop', 'products');
-  let r = await o.post('/admin/payments', { pay_online: 'on', paystack_public: PK, paystack_secret: 'sk_live_' + 'c'.repeat(32) });
+  let r = await o.post('/admin/payments', { pay_online: 'on', paystack_public: PK, paystack_secret: SK });
+  assert.match(decodeURIComponent(r.location), /part of Shop68 Pro/, 'Paystack checkout needs Pro');
+  await pro('glowshop');
+  r = await o.post('/admin/payments', { pay_online: 'on', paystack_public: PK, paystack_secret: 'sk_live_' + 'c'.repeat(32) });
   assert.match(r.location, /err=/, 'mixed test/live keys are refused');
   r = await o.post('/admin/payments', { pay_online: 'on', paystack_public: PK, paystack_secret: SK });
   assert.match(r.location, /msg=/);
@@ -203,6 +208,7 @@ test('bookings: free times only, no double booking, deposits through Paystack', 
 
   // Turn on a 20% deposit: booking now goes to Paystack for ₦3,600.
   assert.match((await o.post('/admin/payments', { pay_delivery: 'on', deposit_pct: '20' })).location, /err=/, 'deposit needs Paystack');
+  await pro('glowbyifeoma');
   await o.post('/admin/payments', { pay_delivery: 'on', pay_online: 'on', paystack_public: PK, paystack_secret: SK, deposit_pct: '20' });
   r = await book('Dayo', '660');
   assert.match(r.location, /checkout\.paystack\.com/);

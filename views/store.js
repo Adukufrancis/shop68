@@ -25,12 +25,47 @@ export function openNow(biz, now = new Date()) {
   return { open: false, text: 'Closed' };
 }
 
-const cartButton = (biz) => (biz.mode === 'bookings' ? `<a class="btn accent sm" href="#book">Book now</a>`
+const cartButton = (biz) => (biz.mode === 'bookings' ? `<a class="btn accent sm" href="/${biz.slug}#book">Book now</a>`
   : `<button class="cart-btn" data-cart-open aria-label="Open cart">${icon('bag')}<span data-cart-count>0</span></button>`);
 
-function header(biz) {
-  return `<header class="sh"><a class="brandmark" href="/${biz.slug}">${biz.logo_id ? `<img src="/p/${biz.logo_id}" alt="">` : ''}<span>${esc(biz.name)}</span></a>
-<nav><a href="/${biz.slug}#${biz.mode === 'bookings' ? 'book' : 'shop'}">${biz.mode === 'bookings' ? 'Services' : biz.mode === 'food' ? 'Menu' : 'Shop'}</a><a href="/${biz.slug}#about">About</a>${cartButton(biz)}</nav></header>`;
+const PAYWORDS = { online: 'card', transfer: 'transfer', delivery: 'pay on delivery' };
+/** "Pay on delivery, transfer or card" from the store's payment options. */
+function payWords(biz, methods = []) {
+  const w = methods.map((m) => (m === 'delivery' && biz.mode === 'bookings' ? 'pay at the shop' : PAYWORDS[m]));
+  if (!w.length) return '';
+  const t = w.length > 1 ? `${w.slice(0, -1).join(', ')} or ${w.at(-1)}` : w[0];
+  return t[0].toUpperCase() + t.slice(1);
+}
+
+/** A thin strip above the header with the store's best offers, from its real settings. */
+function announce(biz, areas, methods) {
+  const m = [];
+  if (biz.mode !== 'bookings' && areas.length && biz.free_delivery_kobo) m.push(`Free delivery on orders from ${naira(biz.free_delivery_kobo)}`);
+  if (biz.mode !== 'bookings' && areas.length) m.push(`Delivery to ${areas.length} area${areas.length > 1 ? 's' : ''} from ${naira(Math.min(...areas.map((a) => a.fee_kobo)))}`);
+  if (biz.mode === 'food') m.push(`Order by ${clock(hm(biz.order_cutoff) ?? 1080)} for tomorrow`);
+  if (methods.includes('online')) m.push('Secure checkout with Paystack');
+  else if (methods.includes('delivery') && biz.mode !== 'bookings') m.push('Pay on delivery available');
+  if (biz.mode === 'bookings' && biz.deposit_pct && methods.includes('online')) m.push('Book online in a minute');
+  if (!m.length) return '';
+  return `<div class="ann" aria-label="Store news"><div class="ann-track">${[...m, ...m].map((x, i) => `<span${i >= m.length ? ' aria-hidden="true"' : ''}>${esc(x)}</span>`).join('')}</div></div>`;
+}
+
+function header(biz, { search = false } = {}) {
+  const shop = biz.mode === 'bookings' ? ['book', 'Services'] : ['shop', biz.mode === 'food' ? 'Menu' : 'Shop'];
+  return `<header class="sh"><a class="brandmark" href="/${biz.slug}">${biz.logo_id ? `<img src="/p/${biz.logo_id}" alt="">` : `<span class="mono" aria-hidden="true">${esc(biz.name.trim()[0] || 'S')}</span>`}<span>${esc(biz.name)}</span></a>
+<nav><a href="/${biz.slug}#${shop[0]}">${shop[1]}</a>${biz.mode === 'bookings' ? '' : `<a href="/${biz.slug}#delivery">Delivery</a>`}<a href="/${biz.slug}#about">About</a>${search ? `<button class="icon-btn" data-search-open aria-label="Search">${icon('search')}</button>` : ''}${cartButton(biz)}</nav></header>`;
+}
+
+/** Four quick reasons to trust the store, all from its own settings. */
+function trust(biz, areas, methods, status) {
+  const t = [];
+  if (biz.mode !== 'bookings') t.push(['truck', areas.length ? `Delivery to ${areas.length} area${areas.length > 1 ? 's' : ''}` : 'Pick-up', areas.length ? `From ${naira(Math.min(...areas.map((a) => a.fee_kobo)))}${biz.free_delivery_kobo ? `, free from ${naira(biz.free_delivery_kobo)}` : ''}` : esc(biz.address || 'Collect from the shop')]);
+  else if (biz.address) t.push(['pin', 'Find us', esc(biz.address)]);
+  const pw = payWords(biz, methods);
+  if (pw) t.push([methods.includes('online') ? 'lock' : 'card', 'How to pay', pw]);
+  t.push(['clock', status.open ? 'Open now' : 'Hours', biz.mode === 'food' ? `Order by ${clock(hm(biz.order_cutoff) ?? 1080)} for tomorrow` : esc(status.text.replace(/^Open now · /, ''))]);
+  if (biz.whatsapp) t.push(['wa', 'Questions?', `<a href="https://wa.me/${biz.whatsapp}">Chat on WhatsApp</a>`]);
+  return `<section class="trust"><ul class="w">${t.map(([ic, h, p]) => `<li>${icon(ic)}<span><b>${h}</b><small>${p}</small></span></li>`).join('')}</ul></section>`;
 }
 
 function hero(biz, { status, chips }) {
@@ -45,16 +80,26 @@ function hero(biz, { status, chips }) {
 
 const price = (m) => `<span class="price">${naira(m.price_kobo)}</span>${m.compare_kobo && m.compare_kobo > m.price_kobo ? ` <s class="was">${naira(m.compare_kobo)}</s>` : ''}`;
 
-function grid(biz, items) {
+function card(biz, m, i = 0) {
+  const out = m.stock === 0, off = m.compare_kobo > m.price_kobo ? Math.round((1 - m.price_kobo / m.compare_kobo) * 100) : 0;
+  const badge = out ? '<span class="badge">Sold out</span>' : off ? `<span class="badge sale">−${off}%</span>` : m.stock != null && m.stock <= 3 ? `<span class="badge few">Only ${m.stock} left</span>` : '';
+  return `<li data-cat="${esc(m.category)}" data-price="${m.price_kobo}" data-i="${i}" data-id="${m.id}" data-name="${esc(m.name.toLowerCase())}" class="${out ? 'out' : ''}">
+  <a href="/${biz.slug}/i/${m.id}" class="pic" data-tilt>${m.photos[0] ? `<img src="/p/${m.photos[0]}" alt="${esc(m.name)}" loading="lazy" style="view-transition-name:item-${m.id};view-transition-class:pic">${m.photos[1] ? `<img class="alt" src="/p/${m.photos[1]}" alt="" loading="lazy">` : ''}` : '<span class="nopic"></span>'}${badge}</a>
+  ${m.category ? `<span class="cat-l">${esc(m.category)}</span>` : ''}
+  <a href="/${biz.slug}/i/${m.id}" class="name">${esc(m.name)}</a>
+  <div class="row"><div class="pr">${price(m)}</div>${out ? '' : `<div class="buybox" data-buy="${m.id}"><button class="add" data-add="${m.id}" aria-label="Add ${esc(m.name)} to cart">${icon('bag', 'ic sm')}<span>Add</span></button><div class="mini" hidden><button type="button" data-dec="${m.id}" aria-label="One fewer">−</button><span data-q></span><button type="button" data-inc="${m.id}" aria-label="One more">+</button></div></div>`}</div></li>`;
+}
+
+function grid(biz, items, { tools = true } = {}) {
   if (!items.length) return `<p class="soon">${biz.mode === 'food' ? 'The menu' : 'Products'} coming soon.</p>`;
   const cats = [...new Set(items.map((i) => i.category).filter(Boolean))];
-  return `${cats.length > 1 ? `<div class="cats" role="tablist">${['All', ...cats].map((c, i) => `<button role="tab" aria-selected="${i === 0}" data-cat="${i === 0 ? '' : esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
-<ul class="grid">${items.map((m) => {
-    const out = m.stock === 0;
-    return `<li data-cat="${esc(m.category)}" class="${out ? 'out' : ''}"><a href="/${biz.slug}/i/${m.id}" class="pic" data-tilt>${m.photos[0] ? `<img src="/p/${m.photos[0]}" alt="${esc(m.name)}" loading="lazy" style="view-transition-name:item-${m.id};view-transition-class:pic">` : '<span class="nopic"></span>'}${out ? '<span class="badge">Sold out</span>' : m.compare_kobo > m.price_kobo ? '<span class="badge sale">Sale</span>' : ''}</a>
-  <a href="/${biz.slug}/i/${m.id}" class="name">${esc(m.name)}</a>
-  <div class="row"><div class="pr">${price(m)}</div>${out ? '' : `<button class="add" data-add="${m.id}" aria-label="Add ${esc(m.name)} to cart">Add</button>`}</div></li>`;
-  }).join('')}</ul>`;
+  const count = (c) => items.filter((i) => i.category === c).length;
+  const bar = tools && items.length > 3 ? `<div class="tools">
+  ${cats.length > 1 ? `<div class="cats" role="tablist">${['', ...cats].map((c, i) => `<button role="tab" aria-selected="${i === 0}" data-cat="${esc(c)}">${c ? esc(c) : 'All'}<i>${c ? count(c) : items.length}</i></button>`).join('')}</div>` : '<span></span>'}
+  <div class="find"><label class="search">${icon('search', 'ic sm')}<input type="search" placeholder="Search ${biz.mode === 'food' ? 'the menu' : 'products'}" aria-label="Search" data-search></label>
+  <select data-sort aria-label="Sort"><option value="">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="new">Newest</option></select></div>
+</div>` : '';
+  return `${bar}<ul class="grid" data-grid>${items.map((m, i) => card(biz, m, i)).join('')}</ul><p class="none" data-none hidden>Nothing matches. Try another word.</p>`;
 }
 
 function servicesList(biz, services) {
@@ -72,32 +117,57 @@ function cartDrawer(biz, items) {
 </div></aside><script type="application/json" id="catalog" data-slug="${esc(biz.slug)}">${catalogJson(items)}</script>`;
 }
 
-function footer(biz) {
-  return `<section class="info" id="about"><div class="w">
-  <div>${biz.about ? `<h2>About ${esc(biz.name)}</h2><p>${esc(biz.about).replace(/\n/g, '<br>')}</p>` : `<h2>${esc(biz.name)}</h2>`}
-    ${biz.address ? `<p class="addr">${esc(biz.address)} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(biz.address)}" target="_blank" rel="noopener">Map</a></p>` : ''}
-    ${biz.whatsapp ? `<p><a class="btn line" href="https://wa.me/${biz.whatsapp}">${icon('wa', 'ic sm')} ${esc(phoneShown(biz.whatsapp))}</a></p>` : ''}</div>
-  <div><h2>Opening hours</h2><table class="hours">${biz.hours.map((h, i) => `<tr><th>${DAYS[i]}</th><td>${h ? `${clock(hm(h.open))} – ${clock(hm(h.close))}` : 'Closed'}</td></tr>`).join('')}</table></div>
-</div></section>
-<footer class="sf"><span>© ${esc(biz.name)}</span><a href="/" class="made"><img src="/static/brand/shop68-symbol${palette(biz).dark ? '-reversed' : ''}.svg" alt="" width="18" height="18">Made with Shop68</a></footer>`;
+function deliverySec(biz, areas) {
+  if (biz.mode === 'bookings') return '';
+  return `<section class="sec deliver" id="delivery"><div class="w">
+  <div class="dv-head"><h2 class="st">Delivery</h2>${biz.free_delivery_kobo && areas.length ? `<p class="pill-l">${icon('truck', 'ic sm')} Free on orders from ${naira(biz.free_delivery_kobo)}</p>` : ''}</div>
+  ${areas.length ? `<ul class="zones">${areas.map((a) => `<li><span>${esc(a.name)}</span><b>${naira(a.fee_kobo)}</b></li>`).join('')}</ul>
+  <p class="muted">Not on the list? ${biz.whatsapp ? `<a href="https://wa.me/${biz.whatsapp}?text=${encodeURIComponent(`Hello ${biz.name}, do you deliver to my area?`)}">Ask on WhatsApp</a>` : 'Ask the shop'}.${biz.mode === 'food' ? ` Orders by ${clock(hm(biz.order_cutoff) ?? 1080)} arrive the next day.` : ''}</p>`
+    : `<p>Pick up your order from <b>${esc(biz.address || biz.name)}</b>.${biz.address ? ` <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(biz.address)}" target="_blank" rel="noopener">Open in Maps</a>` : ''}</p>`}
+</div></section>`;
 }
 
-export function storefront({ biz, services, items, areas, preview, now }) {
-  const chips = [];
+function footer(biz, { now = new Date(), methods = [] } = {}) {
+  const today = lagos(now).weekday, status = openNow(biz, now), pw = payWords(biz, methods);
+  return `<section class="info" id="about"><div class="w">
+  <div class="about">${biz.about ? `<h2>About ${esc(biz.name)}</h2><p>${esc(biz.about).replace(/\n/g, '<br>')}</p>` : `<h2>${esc(biz.name)}</h2>${biz.tagline ? `<p>${esc(biz.tagline)}</p>` : ''}`}
+    <div class="contact">
+      ${biz.whatsapp ? `<a class="btn accent" href="https://wa.me/${biz.whatsapp}">${icon('wa', 'ic sm')} Chat on WhatsApp</a>` : ''}
+      ${biz.address ? `<a class="btn line" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(biz.address)}" target="_blank" rel="noopener">${icon('pin', 'ic sm')} Directions</a>` : ''}
+    </div>
+    ${biz.address ? `<p class="addr">${icon('pin', 'ic sm')} ${esc(biz.address)}</p>` : ''}
+    ${biz.whatsapp ? `<p class="addr">${icon('wa', 'ic sm')} ${esc(phoneShown(biz.whatsapp))}</p>` : ''}
+  </div>
+  <div class="hours-card"><h2>Opening hours</h2><p class="now ${status.open ? 'open' : ''}">${esc(status.text)}</p>
+    <table class="hours">${biz.hours.map((h, i) => `<tr class="${i === today ? 'today' : ''}"><th>${DAYS[i]}</th><td>${h ? `${clock(hm(h.open))} – ${clock(hm(h.close))}` : 'Closed'}</td></tr>`).join('')}</table></div>
+</div></section>
+<footer class="sf"><div class="w sf-in">
+  <div><b class="sf-name">${esc(biz.name)}</b>${pw ? `<small>${esc(pw)}</small>` : ''}</div>
+  <nav><a href="/${biz.slug}#${biz.mode === 'bookings' ? 'book' : 'shop'}">${biz.mode === 'bookings' ? 'Services' : biz.mode === 'food' ? 'Menu' : 'Shop'}</a>${biz.mode === 'bookings' ? '' : `<a href="/${biz.slug}#delivery">Delivery</a>`}<a href="/${biz.slug}#about">About</a></nav>
+  <div class="sf-end"><span>© ${new Date(now).getFullYear()} ${esc(biz.name)}</span><a href="/" class="made"><img src="/static/brand/shop68-symbol${palette(biz).dark ? '-reversed' : ''}.svg" alt="" width="18" height="18">Made with Shop68</a></div>
+</div></footer>`;
+}
+
+/** On phones: a bar at the bottom with the cart total, once something is in the cart. */
+const cartBar = () => `<button class="cart-bar" data-cart-open data-cart-bar hidden><span>${icon('bag', 'ic sm')} View cart <i data-cart-count>0</i></span><b data-cart-total>₦0</b></button>`;
+
+export function storefront({ biz, services, items, areas, methods = [], preview, now }) {
+  const status = openNow(biz, now), chips = [];
   if (biz.mode === 'bookings' && services.length) chips.push(`From ${naira(Math.min(...services.map((s) => s.price_kobo)))}`);
   if (biz.mode !== 'bookings' && items.length) chips.push(`${items.length} ${biz.mode === 'food' ? 'dishes' : 'products'}`);
-  if (biz.mode !== 'bookings') chips.push(areas.length ? `Delivers to ${areas.length} area${areas.length > 1 ? 's' : ''}` : 'Pick-up');
-  if (biz.mode === 'food') chips.push(`Order by ${clock(hm(biz.order_cutoff) ?? 1080)} for tomorrow`);
+  const deals = items.filter((m) => m.compare_kobo > m.price_kobo && m.stock !== 0);
   const main = biz.mode === 'bookings'
-    ? `<section class="sec" id="book"><div class="w"><h2 class="st">Services</h2>${servicesList(biz, services)}</div></section>`
-    : `<section class="sec" id="shop"><div class="w"><h2 class="st">${biz.mode === 'food' ? 'Menu' : 'Shop'}</h2>${grid(biz, items)}</div></section>`;
+    ? `<section class="sec" id="book"><div class="w"><div class="sec-head"><h2 class="st">Services</h2><p class="muted">${services.length} service${services.length === 1 ? '' : 's'} · pick one to see free times</p></div>${servicesList(biz, services)}</div></section>`
+    : `${deals.length >= 2 && items.length >= 8 ? `<section class="sec deals"><div class="w"><div class="sec-head"><h2 class="st">On sale now</h2></div><ul class="grid rail">${deals.map((m, i) => card(biz, m, i)).join('')}</ul></div></section>` : ''}
+<section class="sec" id="shop"><div class="w"><div class="sec-head"><h2 class="st">${biz.mode === 'food' ? 'Menu' : 'Shop'}</h2>${items.length ? `<p class="muted">${items.length} ${biz.mode === 'food' ? 'dishes' : 'products'}</p>` : ''}</div>${grid(biz, items)}</div></section>
+${deliverySec(biz, areas)}`;
   return storePage({
     biz, preview, title: biz.name, desc: biz.tagline,
-    body: `${header(biz)}<main>${hero(biz, { status: openNow(biz, now), chips })}${main}</main>${footer(biz)}${biz.mode === 'bookings' ? '' : cartDrawer(biz, items)}`,
+    body: `${announce(biz, areas, methods)}${header(biz, { search: biz.mode !== 'bookings' && items.length > 3 })}<main>${hero(biz, { status, chips })}${trust(biz, areas, methods, status)}${main}</main>${footer(biz, { now, methods })}${biz.mode === 'bookings' ? '' : cartDrawer(biz, items) + cartBar()}`,
   });
 }
 
-export function itemPage({ biz, item, items, more }) {
+export function itemPage({ biz, item, items, more, areas = [], methods = [] }) {
   const out = item.stock === 0;
   return storePage({
     biz, title: `${item.name} · ${biz.name}`, desc: item.description,
@@ -112,10 +182,15 @@ export function itemPage({ biz, item, items, more }) {
       <div class="qty-row"><div class="stepper"><button type="button" data-step="-1" aria-label="Fewer">−</button><input type="number" value="1" min="1" max="${item.stock ?? 50}" data-qty aria-label="How many"><button type="button" data-step="1" aria-label="More">+</button></div>
       <button class="btn accent" data-add="${item.id}" data-from-qty>Add to cart</button></div>`}
       ${biz.whatsapp ? `<p><a class="btn line sm" href="https://wa.me/${biz.whatsapp}?text=${encodeURIComponent(`Hello ${biz.name}, I'm asking about ${item.name}.`)}">${icon('wa', 'ic sm')} Ask on WhatsApp</a></p>` : ''}
+      <ul class="perks">
+        ${biz.mode !== 'bookings' ? `<li>${icon('truck', 'ic sm')}<span>${areas.length ? `Delivery from ${naira(Math.min(...areas.map((x) => x.fee_kobo)))} to ${areas.length} area${areas.length > 1 ? 's' : ''}${biz.free_delivery_kobo ? `. Free from ${naira(biz.free_delivery_kobo)}` : ''}. <a href="/${biz.slug}#delivery">See areas</a>` : `Pick up from ${esc(biz.address || 'the shop')}`}</span></li>` : ''}
+        ${payWords(biz, methods) ? `<li>${icon(methods.includes('online') ? 'lock' : 'card', 'ic sm')}<span>${esc(payWords(biz, methods))}</span></li>` : ''}
+        ${biz.mode === 'food' ? `<li>${icon('clock', 'ic sm')}<span>Order by ${clock(hm(biz.order_cutoff) ?? 1080)} for tomorrow</span></li>` : ''}
+      </ul>
     </div>
   </div>
-  ${more.length ? `<section class="sec"><h2 class="st">You may also like</h2>${grid(biz, more)}</section>` : ''}
-</main>${footer(biz)}${cartDrawer(biz, items)}`,
+  ${more.length ? `<section class="sec"><h2 class="st">You may also like</h2>${grid(biz, more, { tools: false })}</section>` : ''}
+</main>${footer(biz, { methods })}${cartDrawer(biz, items)}${cartBar()}`,
   });
 }
 
@@ -127,7 +202,7 @@ export function checkout({ biz, areas, methods, firstDay, error, v = {} }) {
     body: `${header(biz)}<main class="w checkout">
 <h1>Checkout</h1>${flash(error, 'err')}
 <noscript><p class="flash err">Your browser needs JavaScript turned on to use the cart.</p></noscript>
-<form method="post" action="/${biz.slug}/checkout" class="co-grid" data-checkout-form>
+<form method="post" action="/${biz.slug}/checkout" class="co-grid" data-checkout-form data-free="${biz.free_delivery_kobo || 0}">
   <input type="hidden" name="cart" data-cart-field value="${esc(v.cart || '')}">
   <div class="co-main">
     <section><h2>Your details</h2><div class="fields">
@@ -136,7 +211,12 @@ export function checkout({ biz, areas, methods, firstDay, error, v = {} }) {
       ${methods.includes('online') ? `<label>Email <span class="opt">for your Paystack receipt (optional)</span><input name="email" type="email" maxlength="120" value="${esc(v.email)}" autocomplete="email"></label>` : ''}
     </div></section>
     <section><h2>${areas.length ? 'Delivery' : 'Pick-up'}</h2><div class="fields">
-      ${areas.length ? `<label>Area <select name="area" required data-fees><option value="">Choose your area</option>${areas.map((a) => `<option value="${a.id}" data-fee="${a.fee_kobo}" ${String(v.area) === String(a.id) ? 'selected' : ''}>${esc(a.name)} · ${naira(a.fee_kobo)}</option>`).join('')}</select></label>
+      ${areas.length ? `<fieldset class="areas"><legend>Where should we deliver?</legend>
+        ${areas.length > 8 ? '<input type="search" class="area-find" placeholder="Search your area" aria-label="Search your area" data-area-find>' : ''}
+        <div class="area-list">${areas.map((a) => `<label class="area" data-area-name="${esc(a.name.toLowerCase())}"><input type="radio" name="area" value="${a.id}" data-fee="${a.fee_kobo}" required ${String(v.area) === String(a.id) ? 'checked' : ''}><span><b>${esc(a.name)}</b><em data-area-fee="${a.fee_kobo}">${naira(a.fee_kobo)}</em></span></label>`).join('')}</div>
+        ${biz.free_delivery_kobo ? `<p class="free-note" data-free-note>Free delivery on orders from <b>${naira(biz.free_delivery_kobo)}</b>. <span data-free-left></span></p>` : ''}
+        <p class="muted small">Area not listed? ${biz.whatsapp ? `<a href="https://wa.me/${biz.whatsapp}?text=${encodeURIComponent(`Hello ${biz.name}, do you deliver to my area?`)}">Ask on WhatsApp</a>` : 'Ask the shop'} before you order.</p>
+      </fieldset>
       <label>Address <input name="address" required maxlength="160" value="${esc(v.address)}" autocomplete="street-address"></label>` : `<p>Collect your order from <b>${esc(biz.address || biz.name)}</b>.</p>`}
       ${biz.mode === 'food' ? `<label>Delivery day <input type="date" name="day" min="${firstDay}" value="${esc(v.day || firstDay)}" required><small>Order by ${clock(hm(biz.order_cutoff) ?? 1080)} for the next day.</small></label>` : ''}
       <label>Note <span class="opt">(optional)</span><input name="note" maxlength="200" value="${esc(v.note)}"></label>

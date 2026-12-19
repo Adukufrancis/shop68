@@ -3,10 +3,11 @@ import * as L from '../lib.js';
 import * as A from '../views/admin.js';
 import { THEMES, FONTS, hexOk } from '../themes.js';
 import { keysLookRight, isTestKey } from '../pay.js';
+import { isPro, FREE_LIMIT } from '../plans.js';
 
 /** The store owner's admin, under /admin. */
 export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
-  const ctx = (req, extra = {}) => ({ owner: req.owner, biz: req.biz, host: host(req), msg: req.query.msg, err: req.query.err, ...extra });
+  const ctx = (req, extra = {}) => ({ owner: req.owner, biz: req.biz, host: host(req), msg: req.query.msg, err: req.query.err, now: now(), ...extra });
   const go = (res, path, msg, err) => res.redirect(`${path}${path.includes('?') ? '&' : '?'}${msg ? `msg=${encodeURIComponent(msg)}` : `err=${encodeURIComponent(err)}`}`);
 
   app.get('/dashboard', (req, res) => res.redirect(301, '/admin'));
@@ -101,7 +102,13 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
   const categories = async (req) => (await db.q("SELECT DISTINCT category FROM items WHERE business_id = $1 AND category <> '' ORDER BY 1", [req.biz.id])).map((r) => r.category);
   const findThing = (req) => /^\d+$/.test(req.params.id) && db.one(`SELECT * FROM ${table(req)} WHERE id = $1 AND business_id = $2`, [req.params.id, req.biz.id]);
 
-  app.get('/admin/catalog/new', mustOwn, h(async (req, res) => res.send(A.itemForm(ctx(req, { item: {}, categories: await categories(req) })))));
+  /** Free stores hold FREE_LIMIT things; Pro has no limit. */
+  const full = async (req) => !isPro(req.biz, now()) && (await db.one(`SELECT COUNT(*)::int AS n FROM ${table(req)} WHERE business_id = $1`, [req.biz.id])).n >= FREE_LIMIT;
+  const fullMsg = `The free plan holds ${FREE_LIMIT}. Go Pro for no limit, or delete one first.`;
+  app.get('/admin/catalog/new', mustOwn, h(async (req, res) => {
+    if (await full(req)) return go(res, '/admin/catalog', null, fullMsg);
+    res.send(A.itemForm(ctx(req, { item: {}, categories: await categories(req) })));
+  }));
   app.get('/admin/catalog/:id', mustOwn, h(async (req, res) => {
     const item = await findThing(req);
     if (!item) return res.redirect('/admin/catalog');
@@ -129,6 +136,7 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
     return { name, description, price_kobo, compare_kobo: compare && compare > price_kobo ? compare : null, stock, category: L.clip(v.category, 40), available: v.available === 'on' };
   }
   app.post('/admin/catalog/new', mustOwn, h(async (req, res) => {
+    if (await full(req)) return go(res, '/admin/catalog', null, fullMsg);
     const r = readThing(req);
     if (r.error) return res.status(400).send(A.itemForm(ctx(req, { item: req.body, categories: await categories(req), err: r.error, msg: null })));
     const cols = Object.keys(r);
@@ -186,6 +194,12 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
   }));
 
   // Delivery areas
+  app.post('/admin/delivery', mustOwn, h(async (req, res) => {
+    const raw = String(req.body.free_from || '').trim(), kobo = raw ? L.toKobo(raw) : null;
+    if (raw && !kobo) return go(res, '/admin/catalog#areas', null, 'Free delivery needs an amount in naira, like 50000, or leave it empty.');
+    await db.q('UPDATE businesses SET free_delivery_kobo = $2 WHERE id = $1', [req.biz.id, kobo || null]);
+    go(res, '/admin/catalog#areas', kobo ? `Orders from ${L.naira(kobo)} now deliver free.` : 'Free delivery is off.');
+  }));
   const readArea = (v) => { const name = L.clip(v.name, 60), fee_kobo = L.toKobo(v.fee); return name && fee_kobo != null ? { name, fee_kobo } : null; };
   app.post('/admin/areas', mustOwn, h(async (req, res) => {
     const a = readArea(req.body);
@@ -240,6 +254,7 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
     }
     const online = v.pay_online === 'on', transfer = v.pay_transfer === 'on', delivery = v.pay_delivery === 'on';
     const acct = String(v.bank_account_no || '').replace(/\D/g, '');
+    if (online && !isPro(b, now())) return go(res, '/admin/payments', null, 'Paystack payments are part of Shop68 Pro. Go Pro under Plan, then turn this on.');
     if (online && !(pub && sealed)) return go(res, '/admin/payments', null, 'Add your Paystack public and secret keys to take online payments.');
     if (transfer && !(L.clip(v.bank_name, 40) && L.clip(v.bank_account_name, 60) && acct.length === 10)) return go(res, '/admin/payments', null, 'For bank transfer, fill in the bank, account name and 10-digit account number.');
     if (!online && !transfer && !delivery) return go(res, '/admin/payments', null, 'Turn on at least one way to pay.');
@@ -262,6 +277,9 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
       return a != null && c != null && c > a ? { open: v[`from${i}`], close: v[`to${i}`] } : 'bad';
     });
     if (hours.includes('bad')) return go(res, '/admin/settings', null, 'Each open day needs a closing time after its opening time.');
+    const email = String(v.email || '').trim().toLowerCase();
+    if (email && !L.emailOk(email)) return go(res, '/admin/settings', null, 'That email address does not look right.');
+    await db.q('UPDATE owners SET email = $2, alerts = $3 WHERE id = $1', [req.owner.id, email, v.alerts === 'on']);
     await db.q('UPDATE businesses SET name=$2, about=$3, whatsapp=$4, address=$5, published=$6, hours=$7, slot_minutes=$8, capacity=$9, order_cutoff=$10 WHERE id=$1', [
       b.id, name, L.clip(v.about, 1200), wa, L.clip(v.address, 140), v.published === 'on', JSON.stringify(hours),
       [15, 30, 60].includes(+v.slot) ? +v.slot : b.slot_minutes, Math.min(50, Math.max(1, parseInt(v.capacity, 10) || b.capacity)),

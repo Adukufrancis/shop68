@@ -1,6 +1,7 @@
 import { esc, naira, phoneShown, clock, dayLabel, duration } from '../lib.js';
 import { page, flash, icon } from './layout.js';
 import { THEMES, FONTS, palette } from '../themes.js';
+import { isPro, daysLeft, FREE_LIMIT, PRO_FEATURES, FREE_FEATURES, proPriceKobo, priceFor } from '../plans.js';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MODE = {
@@ -17,7 +18,7 @@ export const statusPill = (s) => pill(`s-${s}`, STATUS[s] || s);
 export const payPill = (p) => pill(`p-${p}`, PAY[p] || p);
 
 /** The admin frame: sidebar, top bar with the live store link, and the page. */
-export function shell({ owner, biz, active, title, body, msg, err, actions = '', host, wide = false, js = [] }) {
+export function shell({ owner, biz, active, title, body, msg, err, actions = '', host, wide = false, js = [], now = new Date() }) {
   const w = modeWords(biz.mode);
   const nav = [
     ['home', '/admin', 'Home'],
@@ -28,7 +29,11 @@ export function shell({ owner, biz, active, title, body, msg, err, actions = '',
     ['wa', '/admin/assistant', 'WhatsApp assistant'],
     ['card', '/admin/payments', 'Payments'],
     ['gear', '/admin/settings', 'Settings'],
+    ['star', '/admin/plan', isPro(biz, now) ? 'Plan: Pro' : 'Plan'],
   ];
+  const left = daysLeft(biz, now);
+  const banner = biz.suspended ? '<p class="banner bad">Your store is paused by Shop68, so customers can\'t see it. Message Shop68 support to sort it out.</p>'
+    : left && left <= 5 && active !== '/admin/plan' ? `<p class="banner">Pro ends in ${left} day${left > 1 ? 's' : ''}. <a href="/admin/plan">Renew</a> to keep Paystack and the WhatsApp assistant.</p>` : '';
   const link = `${host}/${biz.slug}`;
   return page({
     title: `${title} · ${biz.name}`,
@@ -37,7 +42,7 @@ export function shell({ owner, biz, active, title, body, msg, err, actions = '',
     bodyClass: 'admin',
     body: `<div class="frame">
 <aside class="side" id="side">
-  <a class="logo" href="/admin" aria-label="Shop68"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="121" height="30"></a>
+  <a class="logo" href="/admin" aria-label="Shop68"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="108" height="30"></a>
   <div class="biz"><b>${esc(biz.name)}</b><span>${esc(owner.name)}</span></div>
   <nav>${nav.map(([ic, href, label]) => `<a href="${href}" class="${active === href ? 'on' : ''}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>
   <form method="post" action="/logout" class="out"><button>Log out</button></form>
@@ -50,7 +55,7 @@ export function shell({ owner, biz, active, title, body, msg, err, actions = '',
   </header>
   <main class="content${wide ? ' wide' : ''}">
     <div class="head"><h1>${esc(title)}</h1><div class="acts">${actions}</div></div>
-    ${flash(msg)}${flash(err, 'err')}
+    ${banner}${flash(msg)}${flash(err, 'err')}
     ${body}
   </main>
 </div></div>`,
@@ -150,24 +155,28 @@ export function bookings({ owner, biz, host, list, past, msg, err }) {
 }
 
 // ---------------------------------------------------------------- catalogue
+const limitNote = (biz, n, w) => (isPro(biz) ? '' : `<p class="note small">${n} of ${FREE_LIMIT} ${w.things.toLowerCase()} on the free plan.${n >= FREE_LIMIT - 3 ? ' <a href="/admin/plan">Go Pro</a> for no limit.' : ''}</p>`);
+
 export function catalog({ owner, biz, host, services, items, areas, msg, err }) {
   const w = modeWords(biz.mode);
   if (biz.mode === 'bookings') {
     return shell({
       owner, biz, host, msg, err, active: '/admin/catalog', title: 'Services',
       actions: '<a class="btn" href="/admin/catalog/new">Add service</a>',
-      body: `<section class="card flush">${services.length ? `<table class="table"><thead><tr><th></th><th>Service</th><th>Length</th><th class="num">Price</th><th>Status</th></tr></thead><tbody>
+      body: `${limitNote(biz, services.length, w)}<section class="card flush">${services.length ? `<table class="table"><thead><tr><th></th><th>Service</th><th>Length</th><th class="num">Price</th><th>Status</th></tr></thead><tbody>
 ${services.map((s) => `<tr data-href="/admin/catalog/${s.id}"><td class="ph">${s.photo_id ? `<img src="/p/${s.photo_id}" alt="">` : '<span class="noph"></span>'}</td><td><a href="/admin/catalog/${s.id}">${esc(s.name)}</a></td><td>${duration(s.minutes)}</td><td class="num">${naira(s.price_kobo)}</td><td>${s.active ? pill('s-confirmed', 'Bookable') : pill('s-cancelled', 'Hidden')}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">Add the services customers can book, with price and how long each takes.</p>'}</section>`,
     });
   }
   return shell({
     owner, biz, host, msg, err, active: '/admin/catalog', title: w.things, wide: true,
     actions: `<a class="btn" href="/admin/catalog/new">Add ${w.thing}</a>`,
-    body: `<section class="card flush">${items.length ? `<table class="table"><thead><tr><th></th><th>${biz.mode === 'food' ? 'Item' : 'Product'}</th><th>Category</th><th>Stock</th><th class="num">Price</th><th>Status</th></tr></thead><tbody>
+    body: `${limitNote(biz, items.length, w)}<section class="card flush">${items.length ? `<table class="table"><thead><tr><th></th><th>${biz.mode === 'food' ? 'Item' : 'Product'}</th><th>Category</th><th>Stock</th><th class="num">Price</th><th>Status</th></tr></thead><tbody>
 ${items.map((m) => `<tr data-href="/admin/catalog/${m.id}"><td class="ph">${m.photos[0] ? `<img src="/p/${m.photos[0]}" alt="">` : '<span class="noph"></span>'}</td><td><a href="/admin/catalog/${m.id}">${esc(m.name)}</a></td><td>${esc(m.category) || '<span class="muted">—</span>'}</td><td>${m.stock == null ? '<span class="muted">No limit</span>' : m.stock === 0 ? pill('s-cancelled', 'Sold out') : `${m.stock} left`}</td><td class="num">${naira(m.price_kobo)}${m.compare_kobo ? `<small class="was">${naira(m.compare_kobo)}</small>` : ''}</td><td>${m.available ? pill('s-confirmed', 'On sale') : pill('s-cancelled', 'Hidden')}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">Add your first ${w.thing}: a clear photo, a name and a price is enough.</p>`}</section>
 <section class="card" id="areas"><h2>Delivery areas</h2><p class="muted">With no areas, customers pick up from your address.</p>
 ${areas.map((a) => `<form method="post" action="/admin/areas/${a.id}" class="inline-form"><input name="name" value="${esc(a.name)}" required maxlength="60" aria-label="Area"><label class="money">₦<input name="fee" value="${a.fee_kobo / 100}" inputmode="decimal" required aria-label="Delivery fee"></label><button class="btn ghost sm">Save</button><button class="btn ghost sm danger" name="delete" value="1">Remove</button></form>`).join('')}
-<form method="post" action="/admin/areas" class="inline-form"><input name="name" placeholder="e.g. Wuse 2" required maxlength="60" aria-label="New area"><label class="money">₦<input name="fee" placeholder="1500" inputmode="decimal" required aria-label="Delivery fee"></label><button class="btn sm">Add area</button></form></section>`,
+<form method="post" action="/admin/areas" class="inline-form"><input name="name" placeholder="e.g. Wuse 2" required maxlength="60" aria-label="New area"><label class="money">₦<input name="fee" placeholder="1500" inputmode="decimal" required aria-label="Delivery fee"></label><button class="btn sm">Add area</button></form>
+<p class="muted small">Each area has its own fee, so near areas can cost less than far ones. Customers see every area and its fee at checkout.</p>
+${areas.length ? `<form method="post" action="/admin/delivery" class="inline-form free-form"><label>Free delivery for orders from <span class="money">₦<input name="free_from" value="${biz.free_delivery_kobo ? biz.free_delivery_kobo / 100 : ''}" inputmode="decimal" placeholder="e.g. 50000" aria-label="Free delivery from"></span></label><button class="btn ghost sm">Save</button><small>Leave empty for no free delivery. Big orders get a reason to spend a bit more.</small></form>` : ''}</section>`,
   });
 }
 
@@ -263,7 +272,7 @@ export function payments({ owner, biz, host, hasSecret, testMode, msg, err }) {
   <div class="grid3 mt"><label>Bank <input name="bank_name" value="${esc(biz.bank_name)}" maxlength="40" placeholder="GTBank"></label>
   <label>Account name <input name="bank_account_name" value="${esc(biz.bank_account_name)}" maxlength="60"></label>
   <label>Account number <input name="bank_account_no" value="${esc(biz.bank_account_no)}" inputmode="numeric" maxlength="10" pattern="\\d{10}"></label></div></section>
-<section class="card"><label class="check big"><input type="checkbox" name="pay_online" ${biz.pay_online ? 'checked' : ''}> <span><b>Card, transfer or USSD with Paystack</b><small>Customers pay on Paystack's page and the order is marked paid automatically, so fake alerts can't fool you. Money goes straight to your Paystack account.</small></span></label>
+<section class="card">${isPro(biz) ? '' : '<p class="note small">Paystack payments are part of Pro. <a href="/admin/plan">See plans</a></p>'}<label class="check big"><input type="checkbox" name="pay_online" ${biz.pay_online && isPro(biz) ? 'checked' : ''} ${isPro(biz) ? '' : 'disabled'}> <span><b>Card, transfer or USSD with Paystack</b><small>Customers pay on Paystack's page and the order is marked paid automatically, so fake alerts can't fool you. Money goes straight to your Paystack account.</small></span></label>
   <div class="grid2 mt"><label>Public key <input name="paystack_public" value="${esc(biz.paystack_public)}" placeholder="pk_live_…" autocomplete="off" spellcheck="false"></label>
   <label>Secret key <input name="paystack_secret" type="password" placeholder="${hasSecret ? 'Saved. Type a new one to replace it.' : 'sk_live_…'}" autocomplete="off" spellcheck="false"></label></div>
   ${hasSecret ? `<p class="small">${testMode ? pill('p-claimed', 'Test keys') + ' Payments are pretend until you switch to live keys.' : pill('p-paid', 'Live keys')}</p>` : ''}
@@ -276,7 +285,7 @@ export function payments({ owner, biz, host, hasSecret, testMode, msg, err }) {
 }
 
 // ---------------------------------------------------------------- settings
-export function settings({ owner, biz, host, msg, err }) {
+export function settings({ owner, biz, host, msg, err, now }) {
   const hours = biz.hours.map((h, i) => `<div class="hours-row"><span>${DAYS[i]}</span><label class="check"><input type="checkbox" name="open${i}" ${h ? 'checked' : ''}> Open</label>
 <input type="time" name="from${i}" value="${h?.open || '09:00'}" aria-label="${DAYS[i]} opens"><span class="muted">to</span><input type="time" name="to${i}" value="${h?.close || '18:00'}" aria-label="${DAYS[i]} closes"></div>`).join('');
   return shell({
@@ -295,8 +304,41 @@ export function settings({ owner, biz, host, msg, err }) {
   <label>Customers at the same time <input name="capacity" value="${biz.capacity}" inputmode="numeric"><small>Chairs or staff working.</small></label></div>` : ''}
   ${biz.mode === 'food' ? `<label>Order cut-off <input type="time" name="cutoff" value="${esc(biz.order_cutoff)}" class="w-auto"><small>Orders after this time are for the day after tomorrow.</small></label>` : ''}
 </section>
+<section class="card stack"><h2>Your account</h2>
+  <label>Email <input name="email" type="email" value="${esc(owner.email)}" maxlength="120" autocomplete="email" placeholder="you@example.com"><small>For new-order alerts and to reset your password. Shop68 never shares it.</small></label>
+  <label class="check"><input type="checkbox" name="alerts" ${owner.alerts ? 'checked' : ''}> Email me when a new ${modeWords(biz.mode).sale} comes in</label>
+  <p class="muted small">Log in with ${esc(phoneShown(owner.phone))}. Forgot your password? Log out and use “Forgot password” on the login page.</p>
+</section>
 <div class="save-bar"><button class="btn">Save settings</button></div>
 </form>`,
+  });
+}
+
+// ---------------------------------------------------------------- plan
+export function plan({ owner, biz, host, msg, err, history, now, ready }) {
+  const pro = isPro(biz, now), price = proPriceKobo(), left = daysLeft(biz, now);
+  const until = biz.plan_until && new Date(biz.plan_until).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' });
+  const tick = (t) => `<li>${esc(t)}</li>`;
+  return shell({
+    owner, biz, host, msg, err, now, active: '/admin/plan', title: 'Plan',
+    actions: pro ? pill('s-done', 'Pro') : pill('s-cancelled', 'Free'),
+    body: `${pro ? `<section class="card"><h2>You're on Pro</h2><p>Pro is paid until <b>${esc(until)}</b> (${left} day${left > 1 ? 's' : ''} left). Paying again adds time on top.</p></section>` : ''}
+<div class="plans">
+  <section class="card plan-card${pro ? '' : ' current'}"><h2>Free</h2><p class="price">₦0</p><ul class="ticks">${FREE_FEATURES.map(tick).join('')}</ul>${pro ? '' : '<p class="muted small">Your current plan.</p>'}</section>
+  <section class="card plan-card pro${pro ? ' current' : ''}"><h2>Pro</h2><p class="price">${naira(price)}<small>a month</small></p>
+    <ul class="ticks"><li>Everything in Free</li>${PRO_FEATURES.map(tick).join('')}</ul>
+    <form method="post" action="/admin/plan" class="stack">
+      ${owner.email ? '' : '<label>Email for your receipt <input name="email" type="email" required maxlength="120" autocomplete="email"></label>'}
+      <div class="choose">
+        <label><input type="radio" name="months" value="1" checked><span><b>1 month</b><small>${naira(priceFor(1))}</small></span></label>
+        <label><input type="radio" name="months" value="12"><span><b>12 months</b><small>${naira(priceFor(12))}, 2 months free</small></span></label>
+      </div>
+      <button class="btn accent"${ready ? '' : ' disabled'}>${pro ? 'Add more time' : 'Go Pro'} with Paystack</button>
+      ${ready ? '<p class="muted small">Pay by card, bank transfer or USSD. Pro starts as soon as Paystack confirms.</p>' : '<p class="muted small">Paying for Pro is not switched on yet.</p>'}
+    </form>
+  </section>
+</div>
+${history.length ? `<section class="card flush"><h2 class="pad">Payments</h2><table class="table"><thead><tr><th>Date</th><th>Plan</th><th class="num">Amount</th></tr></thead><tbody>${history.map((p) => `<tr><td>${new Date(p.paid_at).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' })}</td><td>Pro, ${p.months} month${p.months > 1 ? 's' : ''}</td><td class="num">${naira(p.amount_kobo)}</td></tr>`).join('')}</tbody></table></section>` : ''}`,
   });
 }
 
@@ -304,7 +346,7 @@ export function settings({ owner, biz, host, msg, err }) {
 const ago = (d) => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
 export function assistant({ owner, biz, host, chats, connected, aiReady, hook, msg, err }) {
-  const status = biz.ai_on ? pill('s-done', 'Answering on WhatsApp') : connected ? pill('s-cancelled', 'Off') : pill('p-unpaid', 'Not connected');
+  const status = biz.ai_on && isPro(biz) ? pill('s-done', 'Answering on WhatsApp') : connected ? pill('s-cancelled', 'Off') : pill('p-unpaid', 'Not connected');
   return shell({
     owner, biz, host, msg, err, active: '/admin/assistant', title: 'WhatsApp assistant', wide: true, js: ['assistant'],
     actions: status,
@@ -325,7 +367,8 @@ export function assistant({ owner, biz, host, chats, connected, aiReady, hook, m
 </div>
 <form method="post" action="/admin/assistant" class="stack">
   <section class="card stack"><h2>Assistant</h2>
-    <label class="check big"><input type="checkbox" name="ai_on" ${biz.ai_on ? 'checked' : ''}> <span><b>Answer customers automatically</b><small>It replies within seconds, day and night, using only what's in your store. When it can't help (bargaining, complaints, custom orders) it tells the customer you'll reply and hands the chat to you.</small></span></label>
+    ${isPro(biz) ? '' : '<p class="note small">The assistant answers on WhatsApp for Pro stores. You can try it here for free. <a href="/admin/plan">See plans</a></p>'}
+    <label class="check big"><input type="checkbox" name="ai_on" ${biz.ai_on && isPro(biz) ? 'checked' : ''} ${isPro(biz) ? '' : 'disabled'}> <span><b>Answer customers automatically</b><small>It replies within seconds, day and night, using only what's in your store. When it can't help (bargaining, complaints, custom orders) it tells the customer you'll reply and hands the chat to you.</small></span></label>
     <label>Things it should know <textarea name="ai_notes" rows="6" maxlength="2000" data-notes placeholder="${biz.mode === 'bookings' ? 'e.g. Bring your own hair or buy it here (₦4,000). We don’t do relaxers. Lateness over 20 minutes loses the slot.' : 'e.g. Sizes run small, so order one size up. No refunds, but exchanges within 3 days. Same-day delivery if you order before 12pm.'}">${esc(biz.ai_notes)}</textarea><small>Your rules, extra prices and answers to common questions. It follows these.</small></label>
   </section>
   <section class="card stack"><h2>Your WhatsApp number</h2>

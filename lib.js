@@ -22,7 +22,7 @@ export const phoneShown = (p) => (p && p.startsWith('234') ? '0' + p.slice(3) : 
 export const waLink = (p, text) => `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
 
 // ---------- page addresses ----------
-const RESERVED = new Set(['dashboard', 'login', 'logout', 'signup', 'p', 'static', 'admin', 'api', 'about', 'help', 'terms', 'privacy', 'shop68', 'www', 'app', 'support']);
+const RESERVED = new Set(['dashboard', 'login', 'logout', 'signup', 'p', 'static', 'admin', 'api', 'about', 'help', 'terms', 'privacy', 'shop68', 'www', 'app', 'support', 'forgot', 'reset', 'hq', 'hooks', 'pricing', 'robots', 'sitemap', 'blog', 'contact', 'plans', 'billing', 'settings', 'account', 'store', 'stores', 'shop']);
 export function slugify(s) {
   return String(s ?? '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '').slice(0, 30);
 }
@@ -92,7 +92,7 @@ export function readSession(token, secret) {
   if (!id || !exp || !mac) return null;
   const want = crypto.createHmac('sha256', secret).update(`${id}.${exp}`).digest('base64url');
   if (mac.length !== want.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(want))) return null;
-  return Number(exp) > Date.now() ? Number(id) : null;
+  return Number(exp) > Date.now() ? id : null;
 }
 export function cookies(req) {
   return Object.fromEntries(String(req.headers.cookie || '').split(';').map((c) => c.trim().split('=')).filter((p) => p[0]).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
@@ -135,3 +135,6 @@ export function unseal(sealed, secret) {
   } catch { return ''; }
 }
 export const emailOk = (s) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(String(s || ''));
+
+/** Delivery fee for an area, after the store's free-delivery threshold. */
+export const deliveryFee = (biz, area, subtotalKobo) => (!area ? 0 : biz.free_delivery_kobo && subtotalKobo >= biz.free_delivery_kobo ? 0 : area.fee_kobo);

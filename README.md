@@ -47,6 +47,24 @@ TEST_DATABASE_URL=postgres://you@localhost/shop68_test npm test
 
 The tests wipe that test database each run, so never point them at the real one.
 
+## Launch settings (Render → Environment)
+
+| Key | What it does |
+|---|---|
+| `HQ_PHONES` | Phone numbers that can open `/hq`, the Shop68 team page (all stores, pause a store, give Pro, password reset links). Comma-separated. |
+| `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` | Shown on the footer, Terms, Privacy and "forgot password" pages. |
+| `LEGAL_NAME` | Your registered business name, used on the Terms page. |
+| `RESEND_API_KEY`, `MAIL_FROM` | Email through resend.com: new-order alerts and password codes. `MAIL_FROM` like `Shop68 <hello@shop68.ng>` once your domain is verified in Resend. Without a key, emails only go to the server log. |
+| `PAYSTACK_SECRET_KEY` | **Your own** Paystack secret key, for owners paying you for Pro. Set the webhook in your Paystack dashboard to `https://<your domain>/hooks/paystack-shop68`. |
+| `PRO_PRICE_NAIRA` | Pro's monthly price (default 5000). A year costs ten months. |
+
+**Plans:** Free holds 15 products/services with pay on delivery and bank transfer. Pro adds Paystack checkout, the WhatsApp
+assistant, unlimited products and booking deposits. Pro is paid in advance (1 or 12 months) and does not auto-renew; when it
+ends, those features switch off and nothing is deleted.
+
+**Terms and Privacy** (`/terms`, `/privacy`) are a plain-language starting point written for Nigeria (NDPA 2023). Have a
+Nigerian lawyer review them before launch.
+
 ## WhatsApp assistant setup (once, for the whole platform)
 
 1. Create an app at developers.facebook.com (type Business) and add the **WhatsApp** product.
