@@ -167,7 +167,7 @@ export function storefront({ biz, services, items, areas, methods = [], preview,
 ${deliverySec(biz, areas)}`;
   return storePage({
     biz, preview, title: biz.name, desc: biz.tagline,
-    body: `${announce(biz, areas, methods)}${header(biz, { search: biz.mode !== 'bookings' && items.length > 3 })}<main>${hero(biz, { status, chips })}${trust(biz, areas, methods, status)}${main}</main>${footer(biz, { now, methods })}${biz.mode === 'bookings' ? '' : cartDrawer(biz, items) + cartBar()}`,
+    body: `${header(biz, { search: biz.mode !== 'bookings' && items.length > 3 })}<main>${hero(biz, { status, chips })}${trust(biz, areas, methods, status)}${main}</main>${footer(biz, { now, methods })}${biz.mode === 'bookings' ? '' : cartDrawer(biz, items) + cartBar()}`,
   });
 }
 

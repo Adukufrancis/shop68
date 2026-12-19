@@ -11,7 +11,7 @@ function contact() {
   const bits = [supportWa() && `<a href="https://wa.me/${supportWa()}">WhatsApp</a>`, supportEmail() && `<a href="mailto:${esc(supportEmail())}">${esc(supportEmail())}</a>`].filter(Boolean);
   return bits.length ? bits.join(' or ') : 'the contact details on our home page';
 }
-const foot = () => `<footer class="foot"><div class="w"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="101" height="28"><nav><a href="/#pricing">Pricing</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a>${supportWa() ? `<a href="https://wa.me/${supportWa()}">Support</a>` : ''}</nav><span>Built in Abuja.</span></div></footer>`;
+const foot = () => `<footer class="foot"><div class="w"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="101" height="28"><nav><a href="/#pricing">Pricing</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a>${supportWa() ? `<a href="https://wa.me/${supportWa()}">Support</a>` : ''}</nav><span>© 2026 Shop68</span></div></footer>`;
 
 const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="122" height="34"></a><nav>${owner
   ? '<a href="/admin">Your store</a>'
@@ -41,7 +41,6 @@ export function home(owner) {
 <main>
 <section class="hero"><div class="w hero-grid">
   <div class="copy">
-    <p class="kicker">Store, payments, delivery and WhatsApp in one place</p>
     <h1>Run your whole business from one link.</h1>
     <p class="lead">Sell products, take food orders or salon bookings, get paid by card, transfer or on delivery, set delivery fees by area, and let an assistant answer WhatsApp. All from your phone.</p>
     <div class="cta"><a class="btn accent" href="/signup" data-magnet>Start your store free</a><a class="btn line" href="#demos">Try a demo store</a></div>
@@ -170,11 +169,42 @@ ${foot()}`,
   });
 }
 
-export function signup({ owner, error, v = {} }) {
+// ---------------------------------------------------------------- sign-in pages: form on one side, Shop68 at work on the other
+function auth({ title, side = 'login', body }) {
+  const sides = {
+    login: { h: 'Welcome back.', p: 'Your orders, bookings and customers are waiting.' },
+    signup: { h: 'Open your store in 10 minutes.', p: 'Free to start. No card needed. Your own link to share on WhatsApp tonight.' },
+    reset: { h: 'Let\'s get you back in.', p: 'A code by email, or a one-time link from Shop68 support.' },
+  }[side];
   return page({
-    title: 'Start your store · Shop68', css: ['site'],
-    body: `${top(owner)}<main class="w narrow form-page">
-<h1>Start your store</h1>
+    title: `${title} · Shop68`, css: ['site'], bodyClass: 'auth-pg',
+    body: `<div class="auth">
+  <aside class="auth-side" aria-hidden="true">
+    <a class="brand" href="/"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="" width="122" height="34"></a>
+    <div class="as-copy"><h2>${sides.h}</h2><p>${sides.p}</p></div>
+    <div class="as-feed">
+      <div class="as-note n1"><span class="as-ic ok">₦</span><div><b>New order · ₦41,500</b><small>Paid with Paystack · Adire House</small></div></div>
+      <div class="as-note n2"><span class="as-ic bk">✓</span><div><b>Booked: Knotless braids</b><small>Tomorrow, 11:30am · Glow by Ifeoma</small></div></div>
+      <div class="as-note n3"><span class="as-ic wa">✉</span><div><b>“Una dey deliver to Gwarinpa?”</b><small>Answered by your assistant: Yes, ₦3,000</small></div></div>
+      <p class="as-cap">Examples</p>
+    </div>
+    <ul class="as-points"><li>Paystack, transfer or pay on delivery</li><li>Delivery fees by area</li><li>Runs on your phone</li></ul>
+  </aside>
+  <main class="auth-main">
+    <a class="brand auth-mobile-brand" href="/"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="122" height="34"></a>
+    <div class="auth-card">${body}</div>
+    <p class="auth-foot"><a href="/">Home</a><a href="/#pricing">Pricing</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>
+  </main>
+</div>
+<script>document.querySelectorAll('[data-reveal]').forEach(function(b){b.addEventListener('click',function(){var i=b.parentNode.querySelector('input');var show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Hide':'Show';b.setAttribute('aria-pressed',show)})})</script>`,
+  });
+}
+const pw = (name, auto, extra = '') => `<span class="pw"><input name="${name}" type="password" required ${extra} autocomplete="${auto}"><button type="button" class="reveal" data-reveal aria-pressed="false">Show</button></span>`;
+
+export function signup({ owner, error, v = {} }) {
+  return auth({
+    title: 'Start your store', side: 'signup',
+    body: `<h1>Start your store</h1><p class="auth-sub">Free forever on the basic plan. Takes about two minutes.</p>
 ${flash(error, 'err')}
 <form method="post" action="/signup" class="stack">
   ${THEMES[v.theme] ? `<input type="hidden" name="theme" value="${esc(v.theme)}"><p class="flash">Your store will start in the <b>${esc(THEMES[v.theme].name)}</b> theme. You can change it any time.</p>` : ''}
@@ -187,44 +217,43 @@ ${flash(error, 'err')}
   <label>Store link <span class="addr"><span>shop68.ng/</span><input name="slug" required pattern="[a-z0-9]{3,30}" maxlength="30" value="${esc(v.slug)}" placeholder="adirehouse" data-slug></span><small>Small letters and numbers, 3 to 30.</small></label>
   <label>Your name <input name="name" required maxlength="60" value="${esc(v.name)}" autocomplete="name"></label>
   <label>Phone number <input name="phone" required inputmode="tel" placeholder="0803 123 4567" value="${esc(v.phone)}" autocomplete="tel"></label>
-  <label>Password <input name="password" type="password" required minlength="8" autocomplete="new-password"><small>At least 8 characters.</small></label>
+  <label>Password ${pw('password', 'new-password', 'minlength="8"')}<small>At least 8 characters.</small></label>
   <label>Email <span class="opt">(recommended)</span> <input name="email" type="email" maxlength="120" value="${esc(v.email)}" autocomplete="email" placeholder="you@example.com"><small>We email you when an order comes in, and if you forget your password.</small></label>
   <label class="agree"><input type="checkbox" name="agree" required ${v.agree ? 'checked' : ''}> <span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</span></label>
-  <button class="btn accent" data-create>Create my store</button>
+  <button class="btn accent block" data-create>Create my store</button>
 </form>
-<p class="muted">Already have a store? <a href="/login">Log in</a>.</p>
-</main>
+<p class="auth-alt">Already have a store? <a href="/login">Log in</a></p>
 <script>(function(){var b=document.querySelector('[name=business]'),s=document.querySelector('[data-slug]'),t=!s.value;s.addEventListener('input',function(){t=false});b.addEventListener('input',function(){if(t)s.value=b.value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'').slice(0,30)});var g=document.querySelector('[name=agree]'),c=document.querySelector('[data-create]'),u=function(){c.disabled=!g.checked;c.title=g.checked?'':'Tick “I agree” first'};g.addEventListener('change',u);u()})()</script>`,
   });
 }
 
 export function login({ error, v = {} }) {
-  return page({
-    title: 'Log in · Shop68', css: ['site'],
-    body: `${top(null)}<main class="w narrow form-page">
-<h1>Log in</h1>
+  return auth({
+    title: 'Log in', side: 'login',
+    body: `<h1>Log in</h1><p class="auth-sub">Use the phone number you signed up with.</p>
 ${flash(error, 'err')}
 <form method="post" action="/login" class="stack">
-  <label>Phone number <input name="phone" required inputmode="tel" value="${esc(v.phone)}" autocomplete="tel"></label>
-  <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
-  <button class="btn accent">Log in</button>
+  <label>Phone number <span class="ph-in"><span>🇳🇬 +234</span><input name="phone" required inputmode="tel" value="${esc(v.phone)}" autocomplete="tel" placeholder="0803 123 4567" autofocus></span></label>
+  <label><span class="lab-row">Password <a href="/forgot">Forgot password?</a></span>${pw('password', 'current-password')}</label>
+  <button class="btn accent block">Log in</button>
 </form>
-<p class="muted"><a href="/forgot">Forgot password?</a> · New here? <a href="/signup">Start your store</a>.</p>
-</main>`,
+<div class="or"><span>New to Shop68?</span></div>
+<a class="btn line block" href="/signup">Start your store free</a>
+<p class="auth-alt">Just looking? <a href="/demofashion">Try a demo store</a></p>`,
   });
 }
 
 export const notFound = () => page({ title: 'Not found · Shop68', css: ['site'], body: `${top(null)}<main class="w narrow form-page"><h1>That page isn't here</h1><p>Check the link, or <a href="/">go to Shop68</a>.</p></main>` });
 
 // ---------------------------------------------------------------- forgotten password
-const formPage = (title, inner) => page({ title: `${title} · Shop68`, css: ['site'], body: `${top(null)}<main class="w narrow form-page">${inner}</main>${foot()}` });
+const formPage = (title, inner) => auth({ title, side: 'reset', body: inner });
 
 export const forgot = ({ error, v = {} }) => formPage('Forgot password', `<h1>Forgot your password?</h1>
 <p class="muted">Enter the phone number you log in with. If your account has an email address, we'll send you a 6-digit code.</p>
 ${flash(error, 'err')}
 <form method="post" action="/forgot" class="stack">
   <label>Phone number <input name="phone" required inputmode="tel" value="${esc(v.phone)}" autocomplete="tel" placeholder="0803 123 4567"></label>
-  <button class="btn accent">Send me a code</button>
+  <button class="btn accent block">Send me a code</button>
 </form>
 <p class="muted">No email on your account? Message Shop68 support on ${contact()} from your store's phone number, and we'll send you a link.</p>`);
 
@@ -234,8 +263,8 @@ ${flash(error, 'err')}
 <form method="post" action="/reset" class="stack">
   <label>Phone number <input name="phone" required inputmode="tel" value="${esc(v.phone)}" autocomplete="tel"></label>
   <label>6-digit code <input name="code" required inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" class="code-in"></label>
-  <label>New password <input name="password" type="password" required minlength="8" autocomplete="new-password"><small>At least 8 characters. You'll be logged out everywhere else.</small></label>
-  <button class="btn accent">Save new password</button>
+  <label>New password ${pw('password', 'new-password', 'minlength="8"')}<small>At least 8 characters. You'll be logged out everywhere else.</small></label>
+  <button class="btn accent block">Save new password</button>
 </form>
 <p class="muted">No code? <a href="/forgot">Send another</a>, or message support on ${contact()}.</p>`);
 
@@ -243,8 +272,8 @@ export const resetLink = ({ token, error, gone }) => formPage('New password', go
   ? `<h1>This link has expired</h1><p>Reset links work once, for 24 hours. <a href="/forgot">Ask for a code</a>, or message support on ${contact()}.</p>`
   : `<h1>Set a new password</h1>${flash(error, 'err')}
 <form method="post" action="/reset/t/${esc(token)}" class="stack">
-  <label>New password <input name="password" type="password" required minlength="8" autocomplete="new-password"><small>At least 8 characters.</small></label>
-  <button class="btn accent">Save new password</button>
+  <label>New password ${pw('password', 'new-password', 'minlength="8"')}<small>At least 8 characters.</small></label>
+  <button class="btn accent block">Save new password</button>
 </form>`);
 
 // ---------------------------------------------------------------- legal

@@ -139,7 +139,7 @@ test('new orders email the owner; online ones only once paid; alerts can be turn
   assert.equal((await order(2, areas[1])).delivery_kobo, 300000, 'under the threshold still pays');
   const big = await order(3, areas[1]);
   assert.equal(big.delivery_kobo, 0); assert.equal(big.total_kobo, 1050000);
-  assert.match((await browser().get('/kemikitchen')).text, /Free delivery on orders from ₦10,000/);
+  assert.match((await browser().get('/kemikitchen')).text, /Free on orders from ₦10,000/);
   await wait(); mails.length = before + 2;
   // Settings: turn alerts off.
   await o.post('/admin/settings', { name: 'kemikitchen', email: 'kemi@example.com', open1: 'on', from1: '09:00', to1: '18:00' });
