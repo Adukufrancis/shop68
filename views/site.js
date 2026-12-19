@@ -241,13 +241,74 @@ export function home(owner, deleted = false) {
   </div>
 </div></section>
 
-<section class="kinds-sec"><div class="w">
-  <h2>Three kinds of store, one setup</h2>
-  <div class="acc" data-acc>
-    <button class="panel t-chalk open" aria-expanded="true"><span class="ph">Products</span><span class="body"><b>Products</b><span>Clothes, bags, cosmetics, phones. Up to five photos each, stock that counts down, sale prices and a cart.</span><span class="art art-prod"><i class="m-pic p1"></i><i class="m-pic p2"></i><i class="m-pic p4"></i></span></span></button>
-    <button class="panel t-lagoon" aria-expanded="false"><span class="ph">Food</span><span class="body"><b>Food</b><span>A menu with photos, delivery areas and fees, and a daily cut-off like “order by 6pm for tomorrow”.</span><span class="art art-food"><em>Jollof and chicken <i>₦3,500</i></em><em>Egusi and pounded yam <i>₦5,000</i></em><em>Moi moi <i>₦800</i></em></span></span></button>
-    <button class="panel t-oxblood" aria-expanded="false"><span class="ph">Bookings</span><span class="body"><b>Bookings</b><span>Salons, barbers, tailors, cleaners. Customers pick a free time, nobody is double-booked, and a deposit stops no-shows.</span><span class="art art-book"><i>10:00am</i><i class="on">11:30am</i><i>1:00pm</i><i>2:30pm</i></span></span></button>
-  </div>
+<section class="kinds-sec" aria-labelledby="kinds-h"><div class="w">
+  <header class="kd-head">
+    <h2 id="kinds-h">Three kinds of store, one setup</h2>
+    <p>Pick what you sell when you sign up. Your store, checkout and dashboard follow the way your business works.</p>
+  </header>
+
+  <article class="kd kd-prod">
+    <div class="kd-txt">
+      <h3>Products</h3>
+      <p class="kd-for">Clothes, bags, cosmetics, phones</p>
+      <p>Up to five photos per product, stock that counts down, sale prices and a cart that adds delivery to the customer's area.</p>
+      <a class="kd-go" href="/demofashion">See Adire House</a>
+    </div>
+    <div class="kd-art kp" aria-hidden="true">
+      <div class="kp-item">
+        <span class="kp-pic"><img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy"><i>Sale</i></span>
+        <b>Indigo two-piece</b><span class="kp-price">₦32,000 <s>₦40,000</s></span><span class="kp-stock">Only 3 left</span><span class="kp-add">Add to cart</span>
+      </div>
+      <div class="kp-item">
+        <span class="kp-pic"><img src="/static/hero/sunburst-kampala.jpg" alt="" width="480" height="600" loading="lazy"></span>
+        <b>Kampala shirt</b><span class="kp-price">₦14,000</span><span class="kp-stock ok">In stock</span><span class="kp-add">Add to cart</span>
+      </div>
+      <div class="kp-item">
+        <span class="kp-pic"><img src="/static/hero/lagoon-stripe.jpg" alt="" width="480" height="600" loading="lazy"><i>Sale</i></span>
+        <b>Tie-dye tote</b><span class="kp-price">₦9,500 <s>₦12,000</s></span><span class="kp-stock ok">In stock</span><span class="kp-add">Add to cart</span>
+      </div>
+    </div>
+  </article>
+
+  <article class="kd kd-food">
+    <div class="kd-txt">
+      <h3>Food</h3>
+      <p class="kd-for">Restaurants, home kitchens, food vendors</p>
+      <p>A menu with photos, delivery areas and fees, and a daily cut-off like “order by 6pm for tomorrow”.</p>
+      <a class="kd-go" href="/demokitchen">See Mama T Kitchen</a>
+    </div>
+    <div class="kd-art kf" aria-hidden="true">
+      <div class="kf-top"><b>Mama T Kitchen</b><span>Order by 6:00pm for tomorrow</span></div>
+      <div class="kf-menu">
+        <span class="kf-h">Rice</span>
+        <span class="kf-row"><b>Jollof rice and chicken</b><em>Party jollof, fried chicken and plantain</em><i>₦3,500</i><u>− 2 +</u></span>
+        <span class="kf-row"><b>Ofada rice and ayamase</b><em>Local rice with green pepper sauce</em><i>₦4,500</i><u class="add">Add</u></span>
+        <span class="kf-h">Soups</span>
+        <span class="kf-row"><b>Egusi and pounded yam</b><em>Melon soup with beef and stockfish</em><i>₦5,000</i><u class="add">Add</u></span>
+        <span class="kf-h">Party</span>
+        <span class="kf-row"><b>Small chops tray</b><em>Puff-puff, samosa, spring rolls and gizzard for 10</em><i>₦12,000 <s>₦15,000</s></i><u class="add">Add</u></span>
+      </div>
+      <div class="kf-foot"><span>Delivery to Wuse 2 · ₦1,500</span><span>Free delivery from ₦25,000</span></div>
+    </div>
+  </article>
+
+  <article class="kd kd-book">
+    <div class="kd-txt">
+      <h3>Bookings</h3>
+      <p class="kd-for">Salons, barbers, tailors, cleaners</p>
+      <p>Customers pick a free time, nobody is double-booked, and a deposit stops no-shows.</p>
+      <a class="kd-go" href="/demosalon">See Glow by Ifeoma</a>
+    </div>
+    <div class="kd-art kb" aria-hidden="true">
+      <div class="kb-svc"><b>Knotless braids (medium)</b><span>4 hr · ₦18,000</span></div>
+      <span class="kb-l">Choose a day</span>
+      <div class="kb-days"><span><small>Mon</small>21</span><span><small>Tue</small>22</span><span class="on"><small>Wed</small>23</span><span><small>Thu</small>24</span><span><small>Fri</small>25</span><span><small>Sat</small>26</span><span class="shut"><small>Sun</small>27</span></div>
+      <span class="kb-l">Time on Wed 23 Dec</span>
+      <div class="kb-slots"><span>9:00am</span><span>10:00am</span><span class="on">11:30am</span><span>1:00pm</span><span>2:30pm</span></div>
+      <p class="kb-dep">A deposit of <b>₦3,600</b> holds your time. You pay it now on Paystack and the rest at the shop.</p>
+      <span class="kb-btn">Pay ₦3,600 deposit and book</span>
+    </div>
+  </article>
 </div></section>
 
 <section class="why"><div class="w why-grid">
