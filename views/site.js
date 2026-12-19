@@ -14,23 +14,18 @@ function contact() {
 const foot = () => `<footer class="foot"><div class="w"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="101" height="28"><nav><a href="/#pricing">Pricing</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a>${supportWa() ? `<a href="https://wa.me/${supportWa()}">Support</a>` : ''}</nav><span>© 2026 Shop68</span></div></footer>`;
 
 const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="122" height="34"></a><nav>${owner
-  ? '<a href="/admin">Your store</a>'
+  ? '<a class="btn accent sm" href="/admin">Your store</a>'
   : '<a class="hide-s" href="/#demos">Demos</a><a class="hide-s" href="/themes">Themes</a><a class="hide-s" href="/#pricing">Pricing</a><a href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a>'}</nav></div></header>`;
 
 // Small working-looking store screens for the home page. Labelled as examples.
-const phone = (cls, inner, href) => `<a class="phone ${cls}" href="${href}" aria-label="Open the demo store"><div class="scr">${inner}</div></a>`;
-const salon = phone('t-oxblood', `<div class="m-top"><b>Glow by Ifeoma</b><span class="m-btn">Book</span></div>
-<div class="m-hero"><b class="m-h">Braids that last.</b><span>Knotless, locs and wigs in Garki</span><span class="m-chip">Open now · closes 7pm</span></div>
-<ul class="m-list"><li><span>Knotless braids<small>4 hr</small></span><b>₦18,000</b></li><li><span>Soft locs<small>5 hr</small></span><b>₦25,000</b></li><li><span>Wig install<small>2 hr</small></span><b>₦12,000</b></li></ul>
-<div class="m-slots"><i>10:00am</i><i class="on">11:30am</i><i>1:00pm</i><i>2:30pm</i></div>`, '/demosalon');
-const boutique = phone('t-chalk', `<div class="m-top"><b>ADIRE HOUSE</b><span class="m-bag">2</span></div>
-<div class="m-cats"><i class="on">All</i><i>Sets</i><i>Bags</i><i>Shirts</i></div>
-<ul class="m-grid"><li><span class="m-pic p1"></span><small>Indigo two-piece</small><b>₦32,000</b></li><li><span class="m-pic p2"></span><small>Tie-dye tote</small><b>₦9,500</b></li><li><span class="m-pic p3"></span><small>Kampala shirt</small><b>₦14,000</b></li><li><span class="m-pic p4"></span><small>Wrap skirt</small><b>₦11,000</b></li></ul>
-<div class="m-checkout">Checkout · ₦41,500</div>`, '/demofashion');
-const kitchen = phone('t-lagoon', `<div class="m-top"><b>Mama T Kitchen</b><span class="m-bag">3</span></div>
-<div class="m-hero"><b class="m-h">Sunday rice, any day.</b><span>Order by 6pm for tomorrow</span></div>
-<ul class="m-list"><li><span>Jollof and chicken</span><b>₦3,500</b></li><li><span>Egusi and pounded yam</span><b>₦5,000</b></li><li><span>Moi moi</span><b>₦800</b></li></ul>
-<div class="m-checkout">Deliver to Wuse 2 · ₦1,500</div>`, '/demokitchen');
+// The real demo stores, live, inside phone frames. Tapping a phone opens that store.
+const phone = (href, name, kind) => `<a class="phone" href="${href}" aria-label="Open the ${name} demo store">
+  <span class="island" aria-hidden="true"></span>
+  <span class="screen"><iframe src="${href}?embed=1" title="${name} demo store" loading="lazy" tabindex="-1" aria-hidden="true" scrolling="no"></iframe></span>
+  <span class="tag-l">${kind}</span></a>`;
+const salon = phone('/demosalon', 'Glow by Ifeoma', 'Salon');
+const boutique = phone('/demofashion', 'Adire House', 'Fashion');
+const kitchen = phone('/demokitchen', 'Mama T Kitchen', 'Food');
 
 export function home(owner) {
   return page({
@@ -46,7 +41,7 @@ export function home(owner) {
     <div class="cta"><a class="btn accent" href="/signup" data-magnet>Start your store free</a><a class="btn line" href="#demos">Try a demo store</a></div>
     <ul class="facts"><li>Prices in naira</li><li>Paystack, transfer or cash</li><li>Ready in 10 minutes</li></ul>
   </div>
-  <div class="phones" aria-label="Example stores made with Shop68" data-explode>${salon}${boutique}${kitchen}<p class="cap">Example stores. Tap one to try it.</p></div>
+  <div class="phones" aria-label="Demo stores made with Shop68">${salon}${boutique}${kitchen}<p class="cap">Real demo stores. Tap one to try it.</p></div>
 </div></section>
 
 <section class="suite"><div class="w">
@@ -173,7 +168,7 @@ ${foot()}`,
 function auth({ title, side = 'login', body }) {
   const sides = {
     login: { h: 'Welcome back.', p: 'Your orders, bookings and customers are waiting.' },
-    signup: { h: 'Open your store in 10 minutes.', p: 'Free to start. No card needed. Your own link to share on WhatsApp tonight.' },
+    signup: { h: 'Create your Shop68 store.', p: 'Account, business, look, payments, first product, launch. Free to start, no card needed.' },
     reset: { h: 'Let\'s get you back in.', p: 'A code by email, or a one-time link from Shop68 support.' },
   }[side];
   return page({
@@ -203,27 +198,20 @@ const pw = (name, auto, extra = '') => `<span class="pw"><input name="${name}" t
 
 export function signup({ owner, error, v = {} }) {
   return auth({
-    title: 'Start your store', side: 'signup',
-    body: `<h1>Start your store</h1><p class="auth-sub">Free forever on the basic plan. Takes about two minutes.</p>
+    title: 'Create your Shop68 store', side: 'signup',
+    body: `<p class="step-l">Step 1 of 6</p><h1>Create your account</h1><p class="auth-sub">Next you'll tell us about your business and set up your store. About five minutes in all.</p>
 ${flash(error, 'err')}
 <form method="post" action="/signup" class="stack">
-  ${THEMES[v.theme] ? `<input type="hidden" name="theme" value="${esc(v.theme)}"><p class="flash">Your store will start in the <b>${esc(THEMES[v.theme].name)}</b> theme. You can change it any time.</p>` : ''}
-  <fieldset><legend>What do you sell?</legend><div class="kind">
-    <label><input type="radio" name="mode" value="products" ${!v.mode || v.mode === 'products' ? 'checked' : ''}><span><b>Products</b><small>Clothes, beauty, gadgets</small></span></label>
-    <label><input type="radio" name="mode" value="food" ${v.mode === 'food' ? 'checked' : ''}><span><b>Food</b><small>Caterers, kitchens, bakers</small></span></label>
-    <label><input type="radio" name="mode" value="bookings" ${v.mode === 'bookings' ? 'checked' : ''}><span><b>Services</b><small>Salons, barbers, tailors</small></span></label>
-  </div></fieldset>
-  <label>Business name <input name="business" required maxlength="60" value="${esc(v.business)}" placeholder="Adire House"></label>
-  <label>Store link <span class="addr"><span>shop68.ng/</span><input name="slug" required pattern="[a-z0-9]{3,30}" maxlength="30" value="${esc(v.slug)}" placeholder="adirehouse" data-slug></span><small>Small letters and numbers, 3 to 30.</small></label>
-  <label>Your name <input name="name" required maxlength="60" value="${esc(v.name)}" autocomplete="name"></label>
-  <label>Phone number <input name="phone" required inputmode="tel" placeholder="0803 123 4567" value="${esc(v.phone)}" autocomplete="tel"></label>
+  ${THEMES[v.theme] ? `<input type="hidden" name="theme" value="${esc(v.theme)}"><p class="flash">Your store will start in the <b>${esc(THEMES[v.theme].name)}</b> theme.</p>` : ''}
+  <label>Your name <input name="name" required maxlength="60" value="${esc(v.name)}" autocomplete="name" placeholder="Funke Adeyemi" autofocus></label>
+  <label>Email <input name="email" type="email" required maxlength="120" value="${esc(v.email)}" autocomplete="email" placeholder="you@example.com"><small>For new orders and password resets.</small></label>
+  <label>Phone number <span class="ph-in"><span>🇳🇬 +234</span><input name="phone" required inputmode="tel" placeholder="0803 123 4567" value="${esc(v.phone)}" autocomplete="tel"></span><small>You'll log in with this.</small></label>
   <label>Password ${pw('password', 'new-password', 'minlength="8"')}<small>At least 8 characters.</small></label>
-  <label>Email <span class="opt">(recommended)</span> <input name="email" type="email" maxlength="120" value="${esc(v.email)}" autocomplete="email" placeholder="you@example.com"><small>We email you when an order comes in, and if you forget your password.</small></label>
   <label class="agree"><input type="checkbox" name="agree" required ${v.agree ? 'checked' : ''}> <span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</span></label>
-  <button class="btn accent block" data-create>Create my store</button>
+  <button class="btn accent block" data-create>Create account and continue</button>
 </form>
 <p class="auth-alt">Already have a store? <a href="/login">Log in</a></p>
-<script>(function(){var b=document.querySelector('[name=business]'),s=document.querySelector('[data-slug]'),t=!s.value;s.addEventListener('input',function(){t=false});b.addEventListener('input',function(){if(t)s.value=b.value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'').slice(0,30)});var g=document.querySelector('[name=agree]'),c=document.querySelector('[data-create]'),u=function(){c.disabled=!g.checked;c.title=g.checked?'':'Tick “I agree” first'};g.addEventListener('change',u);u()})()</script>`,
+<script>(function(){var g=document.querySelector('[name=agree]'),c=document.querySelector('[data-create]'),u=function(){c.disabled=!g.checked;c.title=g.checked?'':'Tick “I agree” first'};g.addEventListener('change',u);u()})()</script>`,
   });
 }
 

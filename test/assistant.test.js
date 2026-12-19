@@ -63,7 +63,7 @@ test('reading replies and webhooks', () => {
 
 test('the assistant answers from the store, hands over, and the owner can take over', async () => {
   const o = browser();
-  await o.post('/signup', { name: 'Funke', phone: '08031112222', business: 'Adire House', slug: 'adirehouse', mode: 'products', password: 'password123', agree: 'on' });
+  await o.post('/signup', { name: 'Funke', phone: '08031112222', business: 'Adire House', slug: 'adirehouse', mode: 'products', password: 'password123', agree: 'on', email: 'owner@example.com' });
   await o.post('/admin/catalog/new', { name: 'Indigo two-piece', price: '32000', stock: '3', available: 'on' });
   await o.post('/admin/catalog/new', { name: 'Leaf scarf', price: '6500', stock: '0', available: 'on' });
   await o.post('/admin/areas', { name: 'Gwarinpa', fee: '3000' });
@@ -136,7 +136,7 @@ test('the assistant answers from the store, hands over, and the owner can take o
   assert.equal(r.status, 200); assert.equal(JSON.parse(r.text).reply, 'We deliver to Gwarinpa for ₦3,000.');
   assert.equal((await browser().post('/admin/assistant/try', { history: [] }, 'json')).status, 302);
   const other = browser();
-  await other.post('/signup', { name: 'X', phone: '08035550000', business: 'Other', slug: 'otherstore', mode: 'food', password: 'password123', agree: 'on' });
+  await other.post('/signup', { name: 'X', phone: '08035550000', business: 'Other', slug: 'otherstore', mode: 'food', password: 'password123', agree: 'on', email: 'owner@example.com' });
   assert.equal((await other.get(`/admin/assistant/c/${chat.id}`)).status, 302);
   r = await other.post('/admin/assistant', { wa_phone_id: '109876543210', wa_token: 'x', ai_notes: '' });
   assert.match(decodeURIComponent(r.location), /already connected to another store/);

@@ -48,22 +48,22 @@ function browser() {
 async function signup(phone, slug, extra = {}) {
   const b = browser();
   // Each sign-up from its own address, as real owners would be (sign-ups are limited per address).
-  const r = await b.post('/signup', { name: 'Ngozi Eze', phone, business: slug, slug, mode: 'products', password: 'password123', agree: 'on', ...extra }, { 'x-forwarded-for': `10.0.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` });
+  const r = await b.post('/signup', { name: 'Ngozi Eze', phone, business: slug, slug, mode: 'products', password: 'password123', agree: 'on', email: 'owner@example.com', ...extra }, { 'x-forwarded-for': `10.0.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` });
   assert.equal(r.status, 302, r.text.slice(0, 200));
   return b;
 }
 const wait = () => new Promise((r) => setTimeout(r, 60));
 
 test('sign up needs the terms; legal pages, robots and sitemap are there', async () => {
-  let r = await browser().post('/signup', { name: 'A', phone: '08030000001', business: 'Ade', slug: 'adeshop', mode: 'products', password: 'password123' });
+  let r = await browser().post('/signup', { name: 'A', phone: '08030000001', business: 'Ade', slug: 'adeshop', mode: 'products', password: 'password123', email: 'a@example.com' });
   assert.equal(r.status, 400); assert.match(r.text, /agree to the Terms/);
   r = await browser().post('/signup', { name: 'A', phone: '08030000001', business: 'Ade', slug: 'adeshop', mode: 'products', password: 'password123', agree: 'on', email: 'not-an-email' });
-  assert.match(r.text, /email address does not look right/);
+  assert.match(r.text, /Enter your email address/);
   for (const p of ['/terms', '/privacy']) assert.match((await browser().get(p)).text, /Nigeria Data Protection/);
   assert.match((await browser().get('/robots.txt')).text, /Disallow: \/admin/);
   await signup('08030000002', 'sitemapshop');
   assert.match((await browser().get('/sitemap.xml')).text, /sitemapshop/);
-  assert.equal((await browser().post('/signup', { name: 'A', phone: '08030000003', business: 'X', slug: 'forgot', mode: 'products', password: 'password123', agree: 'on' })).status, 400, 'reserved links');
+  assert.equal((await browser().post('/signup', { name: 'A', phone: '08030000003', business: 'X', slug: 'forgot', mode: 'products', password: 'password123', agree: 'on', email: 'owner@example.com' })).status, 400, 'reserved links');
 });
 
 test('forgot password: emailed code, limited tries, old sessions signed out', async () => {
@@ -158,6 +158,8 @@ test(`free plan holds ${FREE_LIMIT} products; Pro is bought with Shop68's Paysta
   assert.match((await o.get('/admin/plan')).text, /Get Pro/); assert.match((await o.get('/admin/plan')).text, /Get Business/);
 
   // No email yet: asked for one, then sent to Paystack with Shop68's own key.
+  // An owner with no email (accounts from before email was required) is asked for one first.
+  await db.q("UPDATE owners SET email = '' WHERE phone = '2348033330000'");
   r = await o.post('/admin/plan', { months: '12' });
   assert.match(decodeURIComponent(r.location), /Add your email/);
   r = await o.post('/admin/plan', { months: '12', email: 'Tobi@Example.com' });
@@ -281,24 +283,31 @@ test('demo stores: browse and try checkout or booking, nothing saved; theme gall
   const team = browser(); await team.post('/login', { phone: '08099990000', password: 'password123' });
 });
 
-test('set-up guide: new stores walk through look, first item, delivery, payment, live', async () => {
+test('create your store: account, business, personalise, payments, first item, launch', async () => {
   const o = browser();
-  let r = await o.post('/signup', { name: 'Bola Ade', phone: '08036660000', business: 'Bola Bakes', slug: 'bolabakes', mode: 'food', password: 'password123', agree: 'on', theme: 'shea' }, { 'x-forwarded-for': '10.9.9.9' });
+  let r = await o.post('/signup', { name: 'Bola Ade', phone: '08036660000', email: 'bola@example.com', password: 'password123', agree: 'on', theme: 'shea' }, { 'x-forwarded-for': '10.9.9.9' });
   assert.equal(r.location, '/admin/welcome');
-  assert.equal((await db.one("SELECT theme, onboarded FROM businesses WHERE slug = 'bolabakes'")).theme, 'shea');
-  assert.match((await o.get('/admin/welcome')).text, /Let's open Bola Bakes/);
+  let b = await db.one("SELECT * FROM businesses WHERE name = 'Bola''s store'");
+  assert.equal(b.theme, 'shea'); assert.equal(b.onboarded, false); assert.match(b.slug, /^bolaade/);
+  assert.match((await o.get('/admin/welcome')).text, /Step 2 of 6/);
   assert.match((await o.get('/admin')).text, /Finish your 2-minute set-up/);
-  r = await o.post('/admin/welcome/look', { theme: 'lagoon', tagline: 'Cakes for every party.' }); assert.match(r.location, /step=2/);
-  r = await o.post('/admin/welcome/first', { name: 'Red velvet cake', price: '25,000', category: 'Cakes' }); assert.match(r.location, /step=2/);
-  assert.match((await o.get('/admin/welcome?step=2')).text, /Your first dish is in/);
-  r = await o.post('/admin/welcome/delivery', [['area', 'Wuse 2'], ['fee', '1,500'], ['area', 'Lugbe'], ['fee', '3,000'], ['area', ''], ['fee', ''], ['free_from', '40,000']]); assert.match(r.location, /step=4/);
+  r = await o.post('/admin/welcome/business', { mode: 'food', business: 'Bola Bakes' }); assert.match(r.location, /step=3/);
+  r = await o.post('/admin/welcome/look', { slug: 'demofashion', theme: 'lagoon' }); assert.match(decodeURIComponent(r.location), /is taken/);
+  r = await o.post('/admin/welcome/look', { slug: 'bolabakes', theme: 'lagoon', accent: '#ff3366', tagline: 'Cakes for every party.' }); assert.match(r.location, /step=4/);
   r = await o.post('/admin/welcome/pay', { pay_transfer: 'on', bank_name: 'GTBank', bank_account_name: 'Bola Ade', bank_account_no: '12345' });
   assert.match(decodeURIComponent(r.location), /10-digit/);
-  r = await o.post('/admin/welcome/pay', { pay_delivery: 'on', pay_transfer: 'on', bank_name: 'GTBank', bank_account_name: 'Bola Ade', bank_account_no: '0123456789' }); assert.match(r.location, /step=5/);
-  r = await o.get('/admin/welcome?step=5'); assert.match(r.text, /Bola Bakes is live!/); assert.match(r.text, /wa\.me\/\?text=/);
-  const b = await db.one("SELECT * FROM businesses WHERE slug = 'bolabakes'");
-  assert.equal(b.onboarded, true); assert.equal(b.theme, 'lagoon'); assert.equal(b.free_delivery_kobo, 4000000); assert.equal(b.pay_transfer, true);
-  assert.equal((await db.one('SELECT price_kobo FROM items WHERE business_id = $1', [b.id])).price_kobo, 2500000);
+  r = await o.post('/admin/welcome/pay', [['pay_delivery', 'on'], ['pay_transfer', 'on'], ['bank_name', 'GTBank'], ['bank_account_name', 'Bola Ade'], ['bank_account_no', '0123456789'], ['area', 'Wuse 2'], ['fee', '1,500'], ['area', 'Lugbe'], ['fee', '3,000'], ['area', ''], ['fee', ''], ['free_from', '40,000']]);
+  assert.match(r.location, /step=5/);
+  r = await o.post('/admin/welcome/first', { name: 'Red velvet cake', price: '25,000', category: 'Cakes', description: 'Serves 12.' }); assert.match(r.location, /step=5/);
+  assert.match((await o.get('/admin/welcome?step=5')).text, /Your first dish is in/);
+  // The type is fixed once something is added.
+  await o.post('/admin/welcome/business', { mode: 'bookings', business: 'Bola Bakes' });
+  r = await o.get('/admin/welcome?step=6'); assert.match(r.text, /Bola Bakes is live!/); assert.match(r.text, /wa\.me\/\?text=/);
+  b = await db.one("SELECT * FROM businesses WHERE slug = 'bolabakes'");
+  assert.equal(b.onboarded, true); assert.equal(b.mode, 'food'); assert.equal(b.theme, 'lagoon'); assert.equal(b.c_accent, '#ff3366');
+  assert.equal(b.free_delivery_kobo, 4000000); assert.equal(b.pay_transfer, true);
+  const item = await db.one('SELECT price_kobo, description FROM items WHERE business_id = $1', [b.id]);
+  assert.equal(item.price_kobo, 2500000); assert.equal(item.description, 'Serves 12.');
   assert.equal((await db.q('SELECT * FROM delivery_areas WHERE business_id = $1', [b.id])).length, 2);
-  assert.doesNotMatch((await o.get('/admin')).text, /Finish your 2-minute set-up/);
+  assert.match((await browser().get('/bolabakes')).text, /Bola Bakes/);
 });

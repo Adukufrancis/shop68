@@ -79,14 +79,24 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
     const v = req.body;
     const fail = (error) => res.status(400).send(Site.signup({ error, v }));
     if (!signInLimit(req.ip)) return fail('Too many tries. Wait a few minutes and try again.');
-    const name = L.clip(v.name, 60), business = L.clip(v.business, 60), slug = L.slugify(v.slug), ph = L.phone(v.phone);
+    // Step 1 is just the account. Business name, type and link get placeholders here and are chosen in the set-up guide.
+    const name = L.clip(v.name, 60), ph = L.phone(v.phone), email = String(v.email || '').trim().toLowerCase();
+    const business = L.clip(v.business, 60) || `${name.split(' ')[0]}'s store`;
     const mode = ['products', 'food', 'bookings'].includes(v.mode) ? v.mode : 'products';
-    if (!name || !business) return fail('Fill in your name and your business name.');
+    if (!name) return fail('Enter your name.');
+    if (!L.emailOk(email)) return fail('Enter your email address. We send new orders and password codes there.');
     if (!ph) return fail('Enter a Nigerian phone number, like 0803 123 4567.');
-    if (!L.slugOk(slug)) return fail('Choose a store link of 3 to 30 small letters or numbers.');
     if (String(v.password || '').length < 8) return fail('Use a password of at least 8 characters.');
-    const email = String(v.email || '').trim().toLowerCase();
-    if (email && !L.emailOk(email)) return fail('That email address does not look right. Check it, or leave it empty.');
+    let slug = v.slug ? L.slugify(v.slug) : '';
+    if (v.slug && !L.slugOk(slug)) return fail('Choose a store link of 3 to 30 small letters or numbers.');
+    if (!slug) {
+      const base = (L.slugify(name) || 'store').slice(0, 22);
+      for (let i = 0; i < 8 && !slug; i++) {
+        const tryIt = `${base}${i ? Math.floor(1000 + Math.random() * 9000) : ''}`;
+        if (L.slugOk(tryIt) && !(await db.one('SELECT 1 FROM businesses WHERE slug = $1', [tryIt]))) slug = tryIt;
+      }
+      slug ||= `store${Date.now().toString(36)}`;
+    }
     if (v.agree !== 'on') return fail('Please agree to the Terms and Privacy Policy to open your store.');
     try {
       const id = await db.tx(async (t) => {

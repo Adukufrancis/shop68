@@ -50,7 +50,7 @@ function browser() {
 }
 async function owner(phone, slug, mode, extra = {}) {
   const b = browser();
-  const r = await b.post('/signup', { name: 'Owner ' + slug, phone, business: slug.toUpperCase(), slug, mode, password: 'password123', agree: 'on', ...extra });
+  const r = await b.post('/signup', { name: 'Owner ' + slug, phone, business: slug.toUpperCase(), slug, mode, password: 'password123', agree: 'on', email: 'owner@example.com', ...extra });
   assert.equal(r.status, 302, r.text.slice(0, 300));
   return b;
 }
