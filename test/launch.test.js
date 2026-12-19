@@ -369,7 +369,7 @@ test('email confirmation: link on sign-up, banner until confirmed, re-confirm af
 
 test('demo stores match the home page: Gwarinpa ₦3,000, salon open till 7pm with deposits, Paystack shown', async () => {
   const home = (await browser().get('/')).text;
-  assert.match(home, /Gwarinpa is ₦3,000/);
+  assert.match(home, /Gwarinpa<\/span><b>₦3,000/);
   const fashion = (await browser().get('/demofashion')).text;
   assert.match(fashion, /Gwarinpa<\/span><b>₦3,000/);
   const salon = await db.one("SELECT hours, deposit_pct, demo_v FROM businesses WHERE slug = 'demosalon'");

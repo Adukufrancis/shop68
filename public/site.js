@@ -41,26 +41,15 @@ if (magnet && !reduce && matchMedia('(pointer: fine)').matches) {
   magnet.addEventListener('pointerleave', () => { magnet.style.transform = ''; });
 }
 
-// "Made for selling in Nigeria": the example on the left follows the point you're reading.
-const stage = document.querySelector('[data-why]'), list = document.querySelector('[data-why-list]');
-if (stage && list) {
-  const items = [...list.children];
-  const show = (k) => {
-    stage.querySelectorAll('.demo').forEach((d) => d.classList.toggle('on', d.dataset.k === String(k)));
-    items.forEach((li) => li.classList.toggle('on', li.dataset.k === String(k)));
-  };
-  items.forEach((li) => { li.addEventListener('mouseenter', () => show(li.dataset.k)); li.addEventListener('click', () => show(li.dataset.k)); });
-  if (matchMedia('(min-width: 921px)').matches) {
-    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && show(e.target.dataset.k)), { rootMargin: '-45% 0px -45% 0px' });
-    items.forEach((li) => io.observe(li));
-  } else if (!reduce) {
-    // Phones: the examples take turns while the section is on screen.
-    let k = 0, timer = null;
-    new IntersectionObserver(([e]) => {
-      clearInterval(timer);
-      if (e.isIntersecting) timer = setInterval(() => { k = (k + 1) % items.length; show(k); }, 3200);
-    }).observe(stage);
-  }
+// "Made for selling in Nigeria": tap a theme and the little store header takes its colours.
+const nl = document.querySelector('[data-nl]');
+if (nl) {
+  const store = nl.querySelector('.nl-store');
+  nl.querySelectorAll('[data-nl-theme]').forEach((b) => b.addEventListener('click', () => {
+    nl.querySelectorAll('[data-nl-theme]').forEach((x) => x.setAttribute('aria-checked', x === b));
+    store.style.setProperty('--nb', b.dataset.b); store.style.setProperty('--ni', b.dataset.i);
+    store.style.setProperty('--na', b.dataset.a); store.style.setProperty('--nf', `'${b.dataset.f}'`);
+  }));
 }
 
 // Theme gallery: show every theme on the same kind of store.

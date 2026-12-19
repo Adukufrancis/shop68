@@ -311,44 +311,72 @@ export function home(owner, deleted = false) {
   </article>
 </div></section>
 
-<section class="why"><div class="w why-grid">
-  <div class="why-side">
-    <h2>Made for selling in Nigeria</h2>
-    <div class="why-stage" data-why aria-hidden="true">
-      <div class="demo d-pay on" data-k="0">
-        <div class="note"><span class="dot ok">✓</span><div><b>Payment received</b><span>Paystack · just now</span></div><em>₦41,500</em></div>
-        <p class="sub-l">Order <b>#KQ5C8N</b> is marked paid. No screenshot to check, no fake alert.</p>
-        <div class="methods"><i>Card</i><i>Transfer</i><i>USSD</i><i>Pay on delivery</i></div>
+<section class="ng" aria-labelledby="ng-h"><div class="w">
+  <header class="ng-head">
+    <h2 id="ng-h">Made for selling in Nigeria</h2>
+    <p>Built for how people here really buy: on their phones, in WhatsApp chats, with Paystack, transfers and cash on delivery.</p>
+  </header>
+  <div class="ng-grid">
+    <article class="ng-pay">
+      <h3>Know when you've really been paid</h3>
+      <p>When a customer pays with Paystack, Shop68 checks the payment with Paystack and marks the order paid. No screenshot to trust. Bank transfers and pay on delivery stay with you to confirm.</p>
+      <div class="ng-ui np" aria-hidden="true">
+        <div class="np-top"><span><small>Order</small><b>#KQ5C8N</b></span><span class="np-amt">₦35,000</span></div>
+        <div class="np-meta"><span><small>Method</small>Card · Paystack</span><span><small>Status</small><i class="ok">Paid</i></span><span><small>Customer</small>Adaeze O.</span></div>
+        <ol class="np-steps">
+          <li><b>Customer paid on Paystack</b><time>3:58 pm</time></li>
+          <li><b>Payment checked with Paystack</b><time>3:58 pm</time></li>
+          <li><b>Order marked paid</b><time>3:58 pm</time></li>
+        </ol>
+        <div class="np-other"><span><b>#KQ5C9A</b> · Bank transfer · ₦12,500</span><i class="claim">Says paid</i><em>Check your bank app, then mark it paid.</em></div>
       </div>
-      <div class="demo d-phone" data-k="1">
-        <div class="up"><span class="thumb"></span><div><b>indigo-set.jpg</b><span class="sizes"><s>4.2 MB</s> → 180 KB</span><span class="bar"><i></i></span></div></div>
-        <p class="sub-l">Taken with your camera, shrunk on your phone, live in your store on 3G.</p>
+      <p class="ng-fine">Paystack card, transfer and USSD come with Pro. Bank transfer and pay on delivery work on every plan.</p>
+    </article>
+
+    <article class="ng-wa">
+      <h3>Your store, shared in WhatsApp</h3>
+      <p>Post your link in chats and on your status. Customers can ask about a product, or send you their order details in one tap after they order.</p>
+      <div class="ng-ui nw" aria-hidden="true">
+        <p class="out">Good morning! The new indigo sets are in. Order here: <u>shop68.ng/demofashion</u><time>9:12 am</time></p>
+        <p class="in">Hello Adire House, I ordered on Shop68: 1 × Indigo two-piece. Total ₦35,000. Order code KQ5C8N. My name is Adaeze.<time>3:59 pm</time></p>
+        <p class="out">Thank you Adaeze! Delivering on Tuesday.<time>4:05 pm</time></p>
       </div>
-      <div class="demo d-wa" data-k="2">
-        <p class="bub in">Una dey deliver to Gwarinpa?</p>
-        <p class="bub out">Yes o! Delivery to Gwarinpa is ₦3,000. Order here: shop68.ng/demofashion</p>
-        <p class="bub in">Ordered! #KQ5C8N 🙏</p>
+    </article>
+
+    <article class="ng-img">
+      <h3>Light on data</h3>
+      <p>Add products with your phone camera. Photos are resized and compressed on your phone before they upload, so they load fast on slow connections.</p>
+      <div class="ng-ui ni" aria-hidden="true">
+        <img src="/static/hero/upload-example.jpg" alt="" width="320" height="400" loading="lazy">
+        <dl>
+          <div><dt>From your camera</dt><dd><s>3.0 MB</s><small>3024 × 3780</small></dd></div>
+          <div><dt>In your store</dt><dd><b>145 KB</b><small>1400 × 1120</small></dd></div>
+        </dl>
       </div>
-      <div class="demo d-dash" data-k="3">
-        <span class="lab">Sales, last 30 days</span><b class="big">₦510,500</b>
-        <div class="bars">${[30, 52, 40, 68, 46, 80, 62, 92, 70, 100].map((h, i) => `<i style="height:${h}%;--n:${(i * 0.05).toFixed(2)}"></i>`).join('')}</div>
-        <p class="todo">3 new orders to confirm · 1 transfer to check</p>
+    </article>
+
+    <article class="ng-dash">
+      <h3>A dashboard that tells you what to do next</h3>
+      <p>Sales for the last 30 days, what needs your attention, and every customer with what they've spent.</p>
+      <div class="ng-ui nd" aria-hidden="true">
+        <div class="nd-stats"><span><small>Sales, last 30 days</small><b>₦510,500</b></span><span><small>Orders</small><b>38</b></span><span><small>Average order</small><b>₦13,400</b></span><span><small>Customers</small><b>27</b></span></div>
+        <div class="nd-cols">
+          <div><b class="nd-h">Needs your attention</b><span class="nd-todo">3 new orders to confirm</span><span class="nd-todo">1 customer says they have sent a transfer. Check your bank app.</span></div>
+          <div><b class="nd-h">Customers</b><span class="nd-c"><em>Chioma Obi</em><i>6 orders · ₦94,000</i></span><span class="nd-c"><em>Tunde Bakare</em><i>3 orders · ₦41,500</i></span><span class="nd-c"><em>Adaeze O.</em><i>2 orders · ₦47,500</i></span></div>
+        </div>
       </div>
-      <div class="demo d-look" data-k="4">
-        <div class="sw"><i style="--c:#13213d;--a:#ff6a13"></i><i style="--c:#f3f3ef;--a:#a6e22e"></i><i style="--c:#3a0d12;--a:#22d3e6"></i><i style="--c:#0f3b3a;--a:#ffd23f"></i><i style="--c:#f5ead7;--a:#c2410c"></i></div>
-        <div class="mini-shop"><b>Adire House</b><span>Shop now</span></div>
-        <p class="sub-l">Five themes, your colours, your logo. You see it change as you edit.</p>
+    </article>
+
+    <article class="ng-look">
+      <h3>Your colours, your look</h3>
+      <p>Pick a theme, then change the colours and logo. Tap one to try it.</p>
+      <div class="ng-ui nl" data-nl>
+        <div class="nl-store" style="--nb:#13213d;--ni:#f7f7f4;--na:#ff6a13;--nf:'Bricolage Grotesque'" aria-hidden="true"><span class="nl-logo">A</span><b>Adire House</b><span class="nl-btn">Shop now</span></div>
+        <div class="nl-sw" role="radiogroup" aria-label="Try a theme">${Object.entries(THEMES).map(([k, t], i) => `<button type="button" role="radio" aria-checked="${i === 0}" aria-label="${esc(t.name)}" data-nl-theme style="--tb:${t.bg};--ta:${t.accent}" data-b="${t.bg}" data-i="${t.ink}" data-a="${t.accent}" data-f="${esc(FONTS[t.font].name)}"><i></i></button>`).join('')}</div>
+        <a class="nl-more" href="/themes">See all themes</a>
       </div>
-      <p class="cap-s">Examples</p>
-    </div>
+    </article>
   </div>
-  <ul data-why-list>
-    <li data-k="0" class="on"><b>Get paid the way people pay.</b> Paystack for card, transfer and USSD, marked paid automatically so fake alerts can't fool you. Or bank transfer, or pay on delivery.</li>
-    <li data-k="1"><b>Runs on your phone.</b> Add a product with your camera. Photos are shrunk before upload, so it works on slow data.</li>
-    <li data-k="2"><b>WhatsApp in every step.</b> Share your store, chat with a customer from any order, and customers can send their order to you in one tap.</li>
-    <li data-k="3"><b>A real dashboard.</b> Sales for the month, what needs your attention, every customer and what they've spent.</li>
-    <li data-k="4"><b>Your look, not a template.</b> Pick a theme, change the colours and see your store change as you edit.</li>
-  </ul>
 </div></section>
 
 <section class="how" id="how"><div class="w">
