@@ -18,14 +18,30 @@ const top = (owner) => `<header class="top"><div class="w top-in"><a class="bran
   : '<a class="hide-s" href="/#demos">Demos</a><a class="hide-s" href="/themes">Themes</a><a class="hide-s" href="/#pricing">Pricing</a><a href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a>'}</nav></div></header>`;
 
 // Small working-looking store screens for the home page. Labelled as examples.
-// The real demo stores, live, inside phone frames. Tapping a phone opens that store.
-const phone = (href, name, kind) => `<a class="phone" href="${href}" aria-label="Open the ${name} demo store">
-  <span class="island" aria-hidden="true"></span>
-  <span class="screen"><iframe src="${href}?embed=1" title="${name} demo store" loading="lazy" tabindex="-1" aria-hidden="true" scrolling="no"></iframe></span>
-  <span class="tag-l">${kind}</span></a>`;
-const salon = phone('/demosalon', 'Glow by Ifeoma', 'Salon');
-const boutique = phone('/demofashion', 'Adire House', 'Fashion');
-const kitchen = phone('/demokitchen', 'Mama T Kitchen', 'Food');
+// Hero: a still of a real-looking Shop68 storefront. Product shots are fabric close-ups (public/hero).
+const PREVIEW = [
+  ['olokun-indigo', 'Olókun indigo circles', '2 yards', 12500, 15000, ''],
+  ['eleko-dots', 'Eleko polka dot', '2 yards', 9000, 0, ''],
+  ['sunburst-kampala', 'Sunburst kampala', '3 yards', 13500, 0, ''],
+  ['akara-check', 'Àkàrà check', '2 yards', 10000, 0, 'Only 3 left'],
+  ['wine-shibori', 'Wine shibori', '2 yards', 11000, 0, ''],
+  ['lagoon-stripe', 'Lagoon stripe', '2 yards', 9500, 0, ''],
+];
+const nf = (n) => `₦${n.toLocaleString('en-NG')}`;
+const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const storePreview = () => `<figure class="sp" aria-label="Example of a Shop68 store: Kemi's Adire, a fabric shop">
+  <div class="sp-chrome" aria-hidden="true"><span></span><span></span><span></span><p>shop68.ng/kemisadire</p></div>
+  <div class="sp-store" aria-hidden="true">
+    <header class="sp-head"><b class="sp-logo">K</b><strong>Kemi's Adire</strong><nav><span>Shop</span><span>Delivery</span><span>About</span></nav><span class="sp-cart">${ic('M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2')}<i>2</i></span></header>
+    <div class="sp-intro"><div><h3>Hand-dyed adire from Abeokuta</h3><p>Sold by the yard · Delivery across Lagos and Abuja</p></div><span class="sp-open">Open now</span></div>
+    <div class="sp-tabs"><span class="on">All</span><span>Indigo</span><span>Kampala</span><span>Eleko</span></div>
+    <ul class="sp-grid">${PREVIEW.map(([img, name, size, price, was, note], k) => `<li>
+      <span class="sp-pic"><img src="/static/hero/${img}.jpg" alt="" width="480" height="600" ${k < 3 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">${was ? `<em class="sp-badge">−${Math.round((1 - price / was) * 100)}%</em>` : note ? `<em class="sp-badge light">${note}</em>` : ''}</span>
+      <span class="sp-name">${name}</span><span class="sp-size">${size}</span>
+      <span class="sp-row"><span class="sp-price">${nf(price)}${was ? ` <s>${nf(was)}</s>` : ''}</span>${k === 0 || k === 5 ? '<span class="sp-step"><i>−</i>1<i>+</i></span>' : '<span class="sp-add">Add</span>'}</span></li>`).join('')}</ul>
+    <div class="sp-bar"><span>2 items in cart</span><b>${nf(22000)}</b><span class="sp-checkout">Checkout</span></div>
+  </div>
+</figure>`;
 
 export function home(owner, deleted = false) {
   return page({
@@ -34,14 +50,18 @@ export function home(owner, deleted = false) {
     css: ['site'], js: ['site'],
     body: `${top(owner)}${deleted ? '<p class="gone-note" role="status">Your store and account have been deleted. Thank you for trying Shop68.<button type="button" aria-label="Close" onclick="this.parentNode.remove()">×</button></p>' : ''}
 <main>
-<section class="hero"><div class="w hero-grid">
+<section class="hero" aria-labelledby="hero-h"><div class="w hero-grid">
   <div class="copy">
-    <h1>Run your whole business from one link.</h1>
-    <p class="lead">Sell products, take food orders or salon bookings, get paid by card, transfer or on delivery, set delivery fees by area, and let an assistant answer WhatsApp (Pro). All from your phone.</p>
-    <div class="cta"><a class="btn accent" href="/signup" data-magnet>Start your store free</a><a class="btn line" href="#demos">Try a demo store</a></div>
-    <ul class="facts"><li>Prices in naira</li><li>Paystack, transfer or cash</li><li>Ready in 10 minutes</li></ul>
+    <h1 id="hero-h">Your business deserves more than a WhatsApp status.</h1>
+    <p class="lead">Everything you need to sell online, manage orders and grow your business — all from one simple link.</p>
+    <div class="cta"><a class="btn accent" href="/signup">Create your free store</a><a class="btn line" href="#demos">Explore demo stores</a></div>
+    <ul class="trust-l">
+      <li>${ic('M5 12.5l4 4 10-10')}Built for Nigerian businesses</li>
+      <li>${ic('M5 12.5l4 4 10-10')}Prices in naira</li>
+      <li>${ic('M5 12.5l4 4 10-10')}No credit card required</li>
+    </ul>
   </div>
-  <div class="phones" aria-label="Demo stores made with Shop68">${salon}${boutique}${kitchen}</div>
+  <div class="hero-art">${storePreview()}</div>
 </div></section>
 
 <section class="suite"><div class="w">
