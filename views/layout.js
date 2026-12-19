@@ -1,6 +1,6 @@
 import { esc } from '../lib.js';
 
-export const V = '11'; // bump to refresh cached CSS/JS
+export const V = '12'; // bump to refresh cached CSS/JS
 
 // Absolute address for link previews (WhatsApp, Facebook and X need a full URL).
 const abs = (p) => (process.env.PUBLIC_URL || '').replace(/\/$/, '') + p;
@@ -56,6 +56,7 @@ const P = {
   wa: 'M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.6zM8.5 9.5c.5 2.5 2.5 4.5 5 5l1.5-1.5 2 1-.5 1.5c-3.5.5-8-4-7.5-7.5L10.5 7.5l1 2z',
   ext: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
   star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+  out: 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10',
   truck: 'M2 6h12v10H2zM14 9h4l3 3v4h-7M6.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',

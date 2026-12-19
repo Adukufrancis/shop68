@@ -53,3 +53,17 @@ if (ok) {
   const u = new URL(location.href);
   if (u.searchParams.has('msg')) { u.searchParams.delete('msg'); history.replaceState(null, '', u); }
 }
+
+// Money fields show commas as you type (32000 → 32,000). The server ignores the commas.
+const withCommas = (v) => {
+  const [w = '', d] = String(v).replace(/[^\d.]/g, '').split('.');
+  return w.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (d !== undefined ? `.${d.slice(0, 2)}` : '');
+};
+document.addEventListener('input', (e) => {
+  const i = e.target.closest('[data-money]');
+  if (!i) return;
+  const fromEnd = i.value.length - (i.selectionEnd ?? i.value.length);
+  i.value = withCommas(i.value);
+  const pos = Math.max(0, i.value.length - fromEnd);
+  try { i.setSelectionRange(pos, pos); } catch { /* some inputs can't */ }
+});

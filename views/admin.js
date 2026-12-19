@@ -13,6 +13,8 @@ export const modeWords = (m) => MODE[m] || MODE.products;
 const STATUS = { awaiting_payment: 'Awaiting payment', new: 'New', confirmed: 'Confirmed', done: 'Done', cancelled: 'Cancelled' };
 const PAY = { unpaid: 'Unpaid', claimed: 'Says paid', paid: 'Paid', deposit_paid: 'Deposit paid', failed: 'Payment failed' };
 const METHOD = { delivery: 'Pay on delivery', transfer: 'Bank transfer', online: 'Paystack' };
+/** Naira for a form field, with commas: 32000 kobo-free → "32,000". */
+const money = (kobo) => (kobo == null || kobo === '' ? '' : (kobo / 100).toLocaleString('en-NG', { maximumFractionDigits: 2 }));
 const pill = (kind, text) => `<span class="pill ${kind}">${esc(text)}</span>`;
 export const statusPill = (s) => pill(`s-${s}`, STATUS[s] || s);
 export const payPill = (p) => pill(`p-${p}`, PAY[p] || p);
@@ -45,7 +47,7 @@ export function shell({ owner, biz, active, title, body, msg, err, actions = '',
   <a class="logo" href="/admin" aria-label="Shop68"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="108" height="30"></a>
   <div class="biz"><b>${esc(biz.name)}</b><span>${esc(owner.name)}</span></div>
   <nav>${nav.map(([ic, href, label]) => `<a href="${href}" class="${active === href ? 'on' : ''}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>
-  <form method="post" action="/logout" class="out"><button>Log out</button></form>
+  <form method="post" action="/logout" class="out"><button class="logout">${icon('out', 'ic sm')} Log out</button></form>
 </aside>
 <div class="main">
   <header class="bar">
@@ -80,9 +82,9 @@ export function home({ owner, biz, host, stats, days, todo, recent, steps, msg, 
   <ol class="steps">${steps.map((s) => `<li class="${s.done ? 'done' : ''}"><a href="${s.href}">${esc(s.label)}</a></li>`).join('')}</ol></section>` : ''}
 <section class="card"><div class="stats">
   <div><span>Sales, last 30 days</span><b>${naira(stats.sales)}</b></div>
-  <div><span>${w.sales}</span><b>${stats.count}</b></div>
+  <div><span>${w.sales}</span><b>${stats.count.toLocaleString('en-NG')}</b></div>
   <div><span>Average ${w.sale}</span><b>${stats.paid ? naira(Math.round(stats.sales / stats.paid / 100) * 100) : '—'}</b></div>
-  <div><span>Customers</span><b>${stats.customers}</b></div>
+  <div><span>Customers</span><b>${stats.customers.toLocaleString('en-NG')}</b></div>
 </div>
 <h2 class="sub">Last 14 days</h2>${chart(days)}<p class="muted small">Counts ${w.sales.toLowerCase()} that are paid or done.</p></section>
 <div class="cols">
@@ -173,10 +175,10 @@ ${services.map((s) => `<tr data-href="/admin/catalog/${s.id}"><td class="ph">${s
     body: `${limitNote(biz, items.length, w)}<section class="card flush">${items.length ? `<table class="table"><thead><tr><th></th><th>${biz.mode === 'food' ? 'Item' : 'Product'}</th><th>Category</th><th>Stock</th><th class="num">Price</th><th>Status</th></tr></thead><tbody>
 ${items.map((m) => `<tr data-href="/admin/catalog/${m.id}"><td class="ph">${m.photos[0] ? `<img src="/p/${m.photos[0]}" alt="">` : '<span class="noph"></span>'}</td><td><a href="/admin/catalog/${m.id}">${esc(m.name)}</a></td><td>${esc(m.category) || '<span class="muted">—</span>'}</td><td>${m.stock == null ? '<span class="muted">No limit</span>' : m.stock === 0 ? pill('s-cancelled', 'Sold out') : `${m.stock} left`}</td><td class="num">${naira(m.price_kobo)}${m.compare_kobo ? `<small class="was">${naira(m.compare_kobo)}</small>` : ''}</td><td>${m.available ? pill('s-confirmed', 'On sale') : pill('s-cancelled', 'Hidden')}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">Add your first ${w.thing}: a clear photo, a name and a price is enough.</p>`}</section>
 <section class="card" id="areas"><h2>Delivery areas</h2><p class="muted">With no areas, customers pick up from your address.</p>
-${areas.map((a) => `<form method="post" action="/admin/areas/${a.id}" class="inline-form"><input name="name" value="${esc(a.name)}" required maxlength="60" aria-label="Area"><label class="money">₦<input name="fee" value="${a.fee_kobo / 100}" inputmode="decimal" required aria-label="Delivery fee"></label><button class="btn ghost sm">Save</button><button class="btn ghost sm danger" name="delete" value="1">Remove</button></form>`).join('')}
-<form method="post" action="/admin/areas" class="inline-form"><input name="name" placeholder="e.g. Wuse 2" required maxlength="60" aria-label="New area"><label class="money">₦<input name="fee" placeholder="1500" inputmode="decimal" required aria-label="Delivery fee"></label><button class="btn sm">Add area</button></form>
+${areas.map((a) => `<form method="post" action="/admin/areas/${a.id}" class="inline-form"><input name="name" value="${esc(a.name)}" required maxlength="60" aria-label="Area"><label class="money">₦<input name="fee" value="${money(a.fee_kobo)}" inputmode="decimal" data-money required aria-label="Delivery fee"></label><button class="btn ghost sm">Save</button><button class="btn ghost sm danger" name="delete" value="1">Remove</button></form>`).join('')}
+<form method="post" action="/admin/areas" class="inline-form"><input name="name" placeholder="e.g. Wuse 2" required maxlength="60" aria-label="New area"><label class="money">₦<input name="fee" placeholder="1,500" inputmode="decimal" data-money required aria-label="Delivery fee"></label><button class="btn sm">Add area</button></form>
 <p class="muted small">Each area has its own fee, so near areas can cost less than far ones. Customers see every area and its fee at checkout.</p>
-${areas.length ? `<form method="post" action="/admin/delivery" class="inline-form free-form"><label>Free delivery for orders from <span class="money">₦<input name="free_from" value="${biz.free_delivery_kobo ? biz.free_delivery_kobo / 100 : ''}" inputmode="decimal" placeholder="e.g. 50000" aria-label="Free delivery from"></span></label><button class="btn ghost sm">Save</button><small>Leave empty for no free delivery. Big orders get a reason to spend a bit more.</small></form>` : ''}</section>`,
+${areas.length ? `<form method="post" action="/admin/delivery" class="inline-form free-form"><label>Free delivery for orders from <span class="money">₦<input name="free_from" value="${money(biz.free_delivery_kobo)}" inputmode="decimal" data-money placeholder="e.g. 50,000" aria-label="Free delivery from"></span></label><button class="btn ghost sm">Save</button><small>Leave empty for no free delivery. Big orders get a reason to spend a bit more.</small></form>` : ''}</section>`,
   });
 }
 
@@ -200,9 +202,9 @@ export function itemForm({ owner, biz, host, item, categories, msg, err }) {
   <p class="muted small">${isService ? 'One photo of this style.' : 'Up to 5. The first one shows in your shop.'} Photos are made smaller on your phone before upload.</p>`}
 </section>
 <section class="card"><h2>Price</h2><div class="grid2">
-  <label>Price <span class="money">₦<input name="price" value="${item.price_kobo != null ? item.price_kobo / 100 : ''}" inputmode="decimal" required></span></label>
+  <label>Price <span class="money">₦<input name="price" value="${/^\d+$/.test(String(item.price_kobo ?? '')) ? money(item.price_kobo) : esc(item.price ?? '')}" inputmode="decimal" data-money required placeholder="e.g. 15,000"></span></label>
   ${isService ? `<label>How long it takes <span class="money"><input name="minutes" value="${item.minutes || ''}" inputmode="numeric" required> min</span></label>`
-    : `<label>Was price <span class="money">₦<input name="compare" value="${item.compare_kobo ? item.compare_kobo / 100 : ''}" inputmode="decimal"></span><small>Optional. Shows crossed out, for a sale.</small></label>`}
+    : `<label>Was price <span class="money">₦<input name="compare" value="${item.compare_kobo ? money(item.compare_kobo) : esc(item.compare ?? '')}" inputmode="decimal" data-money></span><small>Optional. Shows crossed out, for a sale.</small></label>`}
 </div></section>
 </div>
 <div>

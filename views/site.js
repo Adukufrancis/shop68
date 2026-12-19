@@ -84,13 +84,42 @@ export function home(owner) {
 </div></section>
 
 <section class="why"><div class="w why-grid">
-  <h2>Made for selling in Nigeria</h2>
-  <ul>
-    <li><b>Get paid the way people pay.</b> Paystack for card, transfer and USSD, marked paid automatically so fake alerts can't fool you. Or bank transfer, or pay on delivery.</li>
-    <li><b>Runs on your phone.</b> Add a product with your camera. Photos are shrunk before upload, so it works on slow data.</li>
-    <li><b>WhatsApp in every step.</b> Share your store, chat with a customer from any order, and customers can send their order to you in one tap.</li>
-    <li><b>A real dashboard.</b> Sales for the month, what needs your attention, every customer and what they've spent.</li>
-    <li><b>Your look, not a template.</b> Pick a theme, change the colours and see your store change as you edit.</li>
+  <div class="why-side">
+    <h2>Made for selling in Nigeria</h2>
+    <div class="why-stage" data-why aria-hidden="true">
+      <div class="demo d-pay on" data-k="0">
+        <div class="note"><span class="dot ok">✓</span><div><b>Payment received</b><span>Paystack · just now</span></div><em>₦41,500</em></div>
+        <p class="sub-l">Order <b>#KQ5C8N</b> is marked paid. No screenshot to check, no fake alert.</p>
+        <div class="methods"><i>Card</i><i>Transfer</i><i>USSD</i><i>Pay on delivery</i></div>
+      </div>
+      <div class="demo d-phone" data-k="1">
+        <div class="up"><span class="thumb"></span><div><b>indigo-set.jpg</b><span class="sizes"><s>4.2 MB</s> → 180 KB</span><span class="bar"><i></i></span></div></div>
+        <p class="sub-l">Taken with your camera, shrunk on your phone, live in your store on 3G.</p>
+      </div>
+      <div class="demo d-wa" data-k="2">
+        <p class="bub in">Una dey deliver to Gwarinpa?</p>
+        <p class="bub out">Yes o! ₦3,000, and same day if you order before 12pm. shop68.ng/adirehouse</p>
+        <p class="bub in">Ordered! #KQ5C8N 🙏</p>
+      </div>
+      <div class="demo d-dash" data-k="3">
+        <span class="lab">Sales, last 30 days</span><b class="big">₦510,500</b>
+        <div class="bars">${[30, 52, 40, 68, 46, 80, 62, 92, 70, 100].map((h, i) => `<i style="height:${h}%;--n:${(i * 0.05).toFixed(2)}"></i>`).join('')}</div>
+        <p class="todo">3 new orders to confirm · 1 transfer to check</p>
+      </div>
+      <div class="demo d-look" data-k="4">
+        <div class="sw"><i style="--c:#13213d;--a:#ff6a13"></i><i style="--c:#f3f3ef;--a:#a6e22e"></i><i style="--c:#3a0d12;--a:#22d3e6"></i><i style="--c:#0f3b3a;--a:#ffd23f"></i><i style="--c:#f5ead7;--a:#c2410c"></i></div>
+        <div class="mini-shop"><b>Adire House</b><span>Shop now</span></div>
+        <p class="sub-l">Five themes, your colours, your logo. You see it change as you edit.</p>
+      </div>
+      <p class="cap-s">Examples</p>
+    </div>
+  </div>
+  <ul data-why-list>
+    <li data-k="0" class="on"><b>Get paid the way people pay.</b> Paystack for card, transfer and USSD, marked paid automatically so fake alerts can't fool you. Or bank transfer, or pay on delivery.</li>
+    <li data-k="1"><b>Runs on your phone.</b> Add a product with your camera. Photos are shrunk before upload, so it works on slow data.</li>
+    <li data-k="2"><b>WhatsApp in every step.</b> Share your store, chat with a customer from any order, and customers can send their order to you in one tap.</li>
+    <li data-k="3"><b>A real dashboard.</b> Sales for the month, what needs your attention, every customer and what they've spent.</li>
+    <li data-k="4"><b>Your look, not a template.</b> Pick a theme, change the colours and see your store change as you edit.</li>
   </ul>
 </div></section>
 
@@ -134,11 +163,11 @@ ${flash(error, 'err')}
   <label>Password <input name="password" type="password" required minlength="8" autocomplete="new-password"><small>At least 8 characters.</small></label>
   <label>Email <span class="opt">(recommended)</span> <input name="email" type="email" maxlength="120" value="${esc(v.email)}" autocomplete="email" placeholder="you@example.com"><small>We email you when an order comes in, and if you forget your password.</small></label>
   <label class="agree"><input type="checkbox" name="agree" required ${v.agree ? 'checked' : ''}> <span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</span></label>
-  <button class="btn accent">Create my store</button>
+  <button class="btn accent" data-create>Create my store</button>
 </form>
 <p class="muted">Already have a store? <a href="/login">Log in</a>.</p>
 </main>
-<script>(function(){var b=document.querySelector('[name=business]'),s=document.querySelector('[data-slug]'),t=!s.value;s.addEventListener('input',function(){t=false});b.addEventListener('input',function(){if(t)s.value=b.value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'').slice(0,30)})})()</script>`,
+<script>(function(){var b=document.querySelector('[name=business]'),s=document.querySelector('[data-slug]'),t=!s.value;s.addEventListener('input',function(){t=false});b.addEventListener('input',function(){if(t)s.value=b.value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'').slice(0,30)});var g=document.querySelector('[name=agree]'),c=document.querySelector('[data-create]'),u=function(){c.disabled=!g.checked;c.title=g.checked?'':'Tick “I agree” first'};g.addEventListener('change',u);u()})()</script>`,
   });
 }
 

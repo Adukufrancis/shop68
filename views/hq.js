@@ -14,7 +14,7 @@ export function home({ me, totals: t, stores, q, msg, now, price }) {
   const stat = (label, value) => `<div><span>${label}</span><b>${value}</b></div>`;
   const hidden = `<input type="hidden" name="q" value="${esc(q)}">`;
   return frame(me, 'Stores', `<div class="head"><h1>Shop68 HQ</h1></div>${flash(msg)}
-<section class="card stats">${stat('Stores', t.stores)}${stat('New this week', t.new_week)}${stat('On Pro', `${t.pro} <small>≈ ${naira(t.pro * price)}/mo</small>`)}${stat('Sales, 30 days', `${t.sales_month} <small>${naira(t.gmv_month)}</small>`)}${stat('Plan income, 30 days', naira(t.paid_month))}${stat('Paused', t.suspended)}</section>
+<section class="card stats">${stat('Stores', t.stores.toLocaleString('en-NG'))}${stat('New this week', t.new_week)}${stat('On Pro', `${t.pro} <small>≈ ${naira(t.pro * price)}/mo</small>`)}${stat('Sales, 30 days', `${t.sales_month.toLocaleString('en-NG')} <small>${naira(t.gmv_month)}</small>`)}${stat('Plan income, 30 days', naira(t.paid_month))}${stat('Paused', t.suspended)}</section>
 <form class="search" method="get" action="/hq"><input name="q" value="${esc(q)}" placeholder="Search store, link, owner, phone or email" aria-label="Search stores"><button class="btn">Search</button>${q ? '<a class="btn ghost" href="/hq">Clear</a>' : ''}</form>
 <section class="card flush"><table class="table hq-table"><thead><tr><th>Store</th><th>Owner</th><th>Type</th><th class="num">Sales</th><th>Plan</th><th>Opened</th><th></th></tr></thead><tbody>
 ${stores.map((s) => `<tr class="${s.suspended ? 'off' : ''}"><td><a href="/${esc(s.slug)}" target="_blank" rel="noopener"><b>${esc(s.name)}</b></a><small>/${esc(s.slug)}${s.suspended ? ' · <b class="bad">paused</b>' : !s.published ? ' · closed by owner' : ''}</small></td>
