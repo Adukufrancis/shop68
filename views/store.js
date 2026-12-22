@@ -128,7 +128,7 @@ function cartDrawer(biz, items) {
   return `<aside class="drawer" id="cart" aria-label="Your cart" hidden><div class="dr-in">
   <div class="dr-head"><h2>Your cart</h2><button class="x" data-cart-close aria-label="Close cart">×</button></div>
   <ul class="lines" data-cart-lines></ul><p class="empty" data-cart-empty>Nothing here yet.</p>
-  <div class="dr-foot"><p class="sum"><span>Subtotal</span><b data-cart-sub>₦0</b></p><a class="btn accent block" href="/${biz.slug}/checkout" data-checkout>Checkout</a></div>
+  <div class="dr-foot"><p class="sum"><span>Subtotal</span><b data-cart-sub>₦0</b></p><a class="btn accent block" href="/${biz.slug}/checkout" data-checkout>Checkout</a><button type="button" class="clear-cart" data-cart-clear hidden>Clear cart</button></div>
 </div></aside><script type="application/json" id="catalog" data-slug="${esc(biz.slug)}">${catalogJson(items)}</script>`;
 }
 

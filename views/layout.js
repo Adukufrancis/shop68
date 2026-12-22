@@ -1,6 +1,6 @@
 import { esc } from '../lib.js';
 
-export const V = '43'; // bump to refresh cached CSS/JS
+export const V = '45'; // bump to refresh cached CSS/JS
 
 // Absolute address for link previews (WhatsApp, Facebook and X need a full URL).
 const abs = (p) => (process.env.PUBLIC_URL || '').replace(/\/$/, '') + p;
@@ -30,6 +30,9 @@ ${desc ? `<meta property="og:description" content="${esc(desc)}">` : ''}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/fonts.css?v=${V}">
 <link rel="stylesheet" href="/static/motion.css?v=${V}">
+<script>/* Going back (swipe-back or the back button): the phone already animates it, so skip our page animation to avoid a double jump. */
+addEventListener('pagereveal',function(e){if(!e.viewTransition)return;var t=window.navigation&&navigation.activation&&navigation.activation.navigationType,n=performance.getEntriesByType('navigation')[0];if(t==='traverse'||(!t&&n&&n.type==='back_forward'))e.viewTransition.skipTransition();});
+addEventListener('pageswap',function(e){if(e.viewTransition&&e.activation&&e.activation.navigationType==='traverse')e.viewTransition.skipTransition();});</script>
 ${css.map((c) => `<link rel="stylesheet" href="/static/${c}.css?v=${V}">`).join('\n')}
 ${head}
 </head>

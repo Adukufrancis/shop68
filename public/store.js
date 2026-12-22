@@ -107,6 +107,7 @@ function render() {
     $('[data-cart-empty]').hidden = cart.length > 0;
     $('[data-cart-sub]').textContent = naira(subtotal());
     $('[data-checkout]').hidden = !cart.length;
+    const clr = $('[data-cart-clear]'); if (clr) clr.hidden = !cart.length;
   }
   const form = $('[data-checkout-form]');
   if (form) {
@@ -256,4 +257,54 @@ document.querySelectorAll('[data-checkout-form], [data-once-form]').forEach((f) 
   track.addEventListener('click', (e) => { const b = e.target.closest('[data-garment]'); if (b) open(b); });
   q('[data-hang-close]').addEventListener('click', close);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden && document.getElementById('cart')?.hidden !== false) close(); });
+})();
+
+// Sort menu: a styled list in the store's own colours instead of the browser's plain drop-down.
+// The real <select> stays in the page (hidden) and still drives the sorting, so this only changes the look.
+(() => {
+  const sel = document.querySelector('[data-sort]');
+  if (!sel) return;
+  const opts = [...sel.options];
+  const box = document.createElement('div'); box.className = 'sortbox';
+  box.innerHTML = `<button type="button" class="sortbtn" aria-haspopup="listbox" aria-expanded="false"><span class="sl">Sort</span><b></b><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <ul class="sortmenu" role="listbox" aria-label="Sort products" tabindex="-1" hidden>${opts.map((o, i) => `<li role="option" data-i="${i}" id="sort-o${i}"><span>${o.textContent}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></li>`).join('')}</ul>`;
+  sel.after(box); sel.hidden = true;
+  const btn = box.querySelector('.sortbtn'), menu = box.querySelector('.sortmenu'), items = [...menu.children];
+  let active = 0;
+  const paint = () => {
+    btn.querySelector('b').textContent = sel.options[sel.selectedIndex].textContent;
+    items.forEach((li, i) => { li.setAttribute('aria-selected', String(i === sel.selectedIndex)); li.classList.toggle('on', i === active); });
+    menu.setAttribute('aria-activedescendant', `sort-o${active}`);
+  };
+  const open = () => { active = sel.selectedIndex; menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); paint(); menu.focus(); };
+  const close = (focus = true) => { if (menu.hidden) return; menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (focus) btn.focus(); };
+  const pick = (i) => { if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event('change', { bubbles: true })); } paint(); close(); };
+  btn.addEventListener('click', () => (menu.hidden ? open() : close()));
+  btn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); } });
+  menu.addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) pick(Number(li.dataset.i)); });
+  menu.addEventListener('mousemove', (e) => { const li = e.target.closest('[data-i]'); if (li && Number(li.dataset.i) !== active) { active = Number(li.dataset.i); paint(); } });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(items.length - 1, active + 1); paint(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); paint(); }
+    else if (e.key === 'Home') { e.preventDefault(); active = 0; paint(); }
+    else if (e.key === 'End') { e.preventDefault(); active = items.length - 1; paint(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(active); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'Tab') close(false);
+  });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target)) close(false); });
+  paint();
+})();
+
+// Clear cart: the first tap asks, a second tap within a few seconds empties it.
+(() => {
+  const b = document.querySelector('[data-cart-clear]');
+  if (!b) return;
+  let timer = 0;
+  const reset = () => { clearTimeout(timer); b.classList.remove('armed'); b.textContent = 'Clear cart'; };
+  b.addEventListener('click', () => {
+    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Tap again to clear'; timer = setTimeout(reset, 3500); return; }
+    reset(); cart = []; save(cart); render();
+    const close = document.querySelector('[data-cart-close]'); if (close) close.focus();
+  });
 })();
