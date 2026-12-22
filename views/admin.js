@@ -393,7 +393,7 @@ export function assistant({ owner, biz, host, chats, connected, aiReady, hook, m
   </section>
   <section class="card stack"><h2>Your WhatsApp number</h2>
     <p class="muted small">Connect a WhatsApp Business number through Meta (WhatsApp Cloud API). Copy the two values from Meta's WhatsApp → API setup page.</p>
-    <label>WhatsApp number <input name="wa_number" value="${esc(phoneShown(biz.wa_number))}" inputmode="tel" placeholder="0803 123 4567"></label>
+    <label>WhatsApp number <input name="wa_number" value="${esc(biz.wa_number && !biz.wa_number.startsWith('234') ? `+${biz.wa_number}` : phoneShown(biz.wa_number))}" inputmode="tel" placeholder="0803 123 4567"><small>Optional. A Nigerian number, or one with its country code, like +1 555 652 5356.</small></label>
     <label>Phone number ID <input name="wa_phone_id" value="${esc(biz.wa_phone_id)}" inputmode="numeric" autocomplete="off" spellcheck="false"></label>
     <label>Access token <input name="wa_token" type="password" autocomplete="off" spellcheck="false" placeholder="${biz.wa_token_enc ? 'Saved. Paste a new one to replace it.' : 'Paste the permanent token'}"></label>
     <p class="muted small">Webhook URL for Meta: <code>${esc(hook)}</code></p>

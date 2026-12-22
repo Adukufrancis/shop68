@@ -115,6 +115,10 @@ restore (Neon → Branches → Restore to a point in time). Take a manual backup
    token to the same text, and subscribe to **messages**.
 4. Each store owner then pastes their phone number ID and a permanent access token under Admin > WhatsApp assistant.
 
+Spending caps: each store gets at most `AI_DAILY_LIMIT` AI replies in 24 hours (default 300), all of Shop68 at most
+`AI_PLATFORM_DAILY_LIMIT` (default 5000), and each customer at most 20 an hour. Past a cap the assistant stays quiet and
+the chat shows as needing the owner. Also set a monthly spend limit in the Claude Console, so the bill can never pass it.
+
 Costs to know: WhatsApp charges per message for replies (from 1 October 2026 service replies are billed too), and each
 AI reply uses Claude API credit. Letting stores keep using the WhatsApp Business app on the same number
 ("coexistence") needs Meta's Embedded Signup as a Tech Provider: a later step.

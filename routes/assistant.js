@@ -19,6 +19,14 @@ export function mountAssistant(app, { db, h, mustOwn, secret, now, host, fetchIm
     } catch (e) { console.error('assistant', b.slug, e.message); return null; }
   }
 
+  const cap = (name, dflt) => { const n = parseInt(process.env[name], 10); return Number.isFinite(n) && n >= 0 ? n : dflt; };
+  async function overCap(b) {
+    const r = await db.one(`SELECT COUNT(*) FILTER (WHERE c.business_id = $1)::int AS store, COUNT(*)::int AS everyone
+      FROM wa_messages m JOIN wa_chats c ON c.id = m.chat_id WHERE m.author = 'assistant' AND m.at >= now() - interval '24 hours'`, [b.id]);
+    if (r.store >= cap('AI_DAILY_LIMIT', 300) || r.everyone >= cap('AI_PLATFORM_DAILY_LIMIT', 5000)) { console.warn('assistant cap reached', b.slug, r); return true; }
+    return false;
+  }
+
   /** One customer message from WhatsApp: save it, and let the assistant answer if it's on duty. */
   async function onMessage(b, m) {
     const chat = await db.one(`INSERT INTO wa_chats (business_id, customer_phone, customer_name, last_in, last_at) VALUES ($1, $2, $3, $4, $4)
@@ -28,6 +36,9 @@ export function mountAssistant(app, { db, h, mustOwn, secret, now, host, fetchIm
     if (!saved) return;                                   // WhatsApp sent the same message twice
     // The assistant works for Pro stores that aren't suspended; chats are still saved for the owner either way.
     if (!b.ai_on || b.suspended || !isPro(b, now()) || chat.mode === 'owner' || !perCustomer(`${b.id}:${m.from}`)) return;
+    // Spending caps: AI replies per store per day (AI_DAILY_LIMIT, default 300) and for all of Shop68 (AI_PLATFORM_DAILY_LIMIT,
+    // default 5000). Past a cap the assistant stays quiet and the chat waits for the owner, so nobody can run up the bill.
+    if (await overCap(b)) { await db.q('UPDATE wa_chats SET needs_owner = true WHERE id = $1', [chat.id]); return; }
     let answer;
     if (!m.text) answer = { reply: 'Thanks! I can only read text messages for now. Please type your question, and I’ll help.', handoff: false };
     else {
@@ -71,8 +82,10 @@ export function mountAssistant(app, { db, h, mustOwn, secret, now, host, fetchIm
   app.post('/admin/assistant', mustOwn, h(async (req, res) => {
     const v = req.body, b = req.biz, phoneId = String(v.wa_phone_id || '').trim(), token = String(v.wa_token || '').trim();
     if (phoneId && !/^\d{6,20}$/.test(phoneId)) return go(res, '/admin/assistant', null, 'The phone number ID is the long number from Meta, digits only.');
-    const wa = v.wa_number ? L.phone(v.wa_number) : '';
-    if (wa === null) return go(res, '/admin/assistant', null, 'Enter the WhatsApp number in Nigerian format, like 0803 123 4567.');
+    // Nigerian numbers in any usual form, or an international one with its country code (Meta's test numbers are +1 555...).
+    const raw = String(v.wa_number || '').trim(), digits = raw.replace(/\D/g, '');
+    const wa = !raw ? '' : L.phone(raw) || (/^\+|^00/.test(raw) && digits.replace(/^00/, '').length >= 8 && digits.replace(/^00/, '').length <= 15 ? digits.replace(/^00/, '') : null);
+    if (wa === null) return go(res, '/admin/assistant', null, 'Enter the WhatsApp number like 0803 123 4567, or with its country code, like +1 555 652 5356.');
     const sealed = token ? L.seal(token, secret) : b.wa_token_enc;
     if (v.ai_on === 'on' && !isPro(b, now())) return go(res, '/admin/assistant', null, 'The WhatsApp assistant is part of Shop68 Pro. Go Pro under Plan, then switch it on.');
     if (v.ai_on === 'on' && !(phoneId && sealed)) return go(res, '/admin/assistant', null, 'Connect your WhatsApp number first (phone number ID and access token).');

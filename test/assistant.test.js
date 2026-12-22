@@ -124,6 +124,19 @@ test('the assistant answers from the store, hands over, and the owner can take o
   assert.equal(sent.at(-1).body.text.body, 'Great! Order here.');
   assert.match(claudeCalls.at(-1).messages.at(-2).content, /\(the owner replied\) Hi Kemi/);
 
+  // Spending cap: once the store has had its AI replies for the day, the assistant goes quiet and the owner is told.
+  const used = (await db.one("SELECT COUNT(*)::int AS n FROM wa_messages WHERE author = 'assistant'")).n;
+  process.env.AI_DAILY_LIMIT = String(used);
+  try {
+    const calls = claudeCalls.length, s0 = sent.length;
+    await hook(waMsg('Another question', 'w5b')); await settle();
+    assert.equal(claudeCalls.length, calls, 'no AI call past the cap'); assert.equal(sent.length, s0);
+    assert.equal((await db.one('SELECT needs_owner FROM wa_chats WHERE id = $1', [chat.id])).needs_owner, true);
+    process.env.AI_DAILY_LIMIT = String(used + 5); process.env.AI_PLATFORM_DAILY_LIMIT = String(used);
+    await hook(waMsg('And another', 'w5c')); await settle();
+    assert.equal(claudeCalls.length, calls, 'the Shop68-wide cap holds too');
+  } finally { delete process.env.AI_DAILY_LIMIT; delete process.env.AI_PLATFORM_DAILY_LIMIT; }
+
   // Turned off: messages are saved, nothing is sent
   await o.post('/admin/assistant', { wa_number: '08031112222', wa_phone_id: '109876543210', ai_notes: '' });
   const n = sent.length; await hook(waMsg('Are you there?', 'w6')); await settle();
@@ -141,4 +154,18 @@ test('the assistant answers from the store, hands over, and the owner can take o
   r = await other.post('/admin/assistant', { wa_phone_id: '109876543210', wa_token: 'x', ai_notes: '' });
   assert.match(decodeURIComponent(r.location), /already connected to another store/);
   assert.equal((await o.get('/admin/assistant')).status, 200);
+});
+
+test('the WhatsApp number box takes Nigerian numbers or international ones with a country code', async () => {
+  const o = browser();
+  await o.post('/signup', { name: 'Intl', phone: '08035551212', business: 'Intl', slug: 'intlwa', mode: 'products', password: 'password123', agree: 'on', email: 'intl@example.com' });
+  await db.q("UPDATE businesses SET plan = 'pro', plan_until = now() + interval '30 days' WHERE slug = 'intlwa'");
+  let r = await o.post('/admin/assistant', { wa_number: '+1 555 652 5356', wa_phone_id: '1519192704616867', wa_token: 'EAAG-test', ai_notes: '' });
+  assert.match(r.location, /msg=/);
+  assert.equal((await db.one("SELECT wa_number FROM businesses WHERE slug = 'intlwa'")).wa_number, '15556525356');
+  assert.match((await o.get('/admin/assistant')).text, /value="\+15556525356"/);
+  r = await o.post('/admin/assistant', { wa_number: '0803 123 4567', wa_phone_id: '1519192704616867', ai_notes: '' });
+  assert.equal((await db.one("SELECT wa_number FROM businesses WHERE slug = 'intlwa'")).wa_number, '2348031234567');
+  r = await o.post('/admin/assistant', { wa_number: '12345', wa_phone_id: '1519192704616867', ai_notes: '' });
+  assert.match(decodeURIComponent(r.location), /country code/);
 });
