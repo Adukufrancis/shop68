@@ -151,7 +151,7 @@ function footer(biz, { now = new Date(), methods = [] } = {}) {
 <footer class="sf"><div class="w sf-in">
   <div><b class="sf-name">${esc(biz.name)}</b>${pw ? `<small>${esc(pw)}</small>` : ''}</div>
   <nav><a href="/${biz.slug}#${biz.mode === 'bookings' ? 'book' : 'shop'}">${biz.mode === 'bookings' ? 'Services' : biz.mode === 'food' ? 'Menu' : 'Shop'}</a>${biz.mode === 'bookings' ? '' : `<a href="/${biz.slug}#delivery">Delivery</a>`}<a href="/${biz.slug}#about">About</a></nav>
-  <div class="sf-end"><span>© ${new Date(now).getFullYear()} ${esc(biz.name)}</span>${isBusiness(biz) ? '' : `<a href="${esc(process.env.PUBLIC_URL || '/')}" class="made"><img src="/static/brand/shop68-symbol${palette(biz).dark ? '-reversed' : ''}.svg" alt="" width="18" height="18">Made with Shop68</a>`}</div>
+  <div class="sf-end"><span>© ${new Date(now).getFullYear()} ${esc(biz.name)}</span>${isBusiness(biz) ? '' : `<a href="${esc(process.env.PUBLIC_URL || '/')}" class="made"><img src="/static/brand/shop68-symbol${palette(biz).dark ? '-reversed' : ''}.svg" alt="" width="15" height="18">Made with Shop68</a>`}</div>
 </div></footer>`;
 }
 
@@ -251,7 +251,11 @@ export function bookPage({ biz, service, days, day, slots, depositKobo, methods,
     <input type="hidden" name="s" value="${service.id}"><input type="hidden" name="d" value="${day}">
     <h2>Time on ${dayLabel(day)}</h2>
     <p class="muted small slot-why">${esc(service.name)} takes ${duration(service.minutes)}. Only times that are free for the whole ${duration(service.minutes)} and finish by closing are shown; full or past times are left out.</p>
-    ${slots.length ? `<div class="slots">${slots.map((m) => `<label><input type="radio" name="t" value="${m}" required ${String(v.t) === String(m) ? 'checked' : ''}><span>${clock(m)}</span></label>`).join('')}</div>
+    ${slots.length ? `${[['Morning', 0, 720], ['Afternoon', 720, 960], ['Evening', 960, 1440]].map(([label, from, to]) => {
+      const part = slots.filter((m) => m >= from && m < to);
+      return part.length ? `<fieldset class="slot-group"><legend>${label} <span>${part.length} free</span></legend><div class="slots">${part.map((m) => `<label><input type="radio" name="t" value="${m}" required ${String(v.t) === String(m) ? 'checked' : ''} data-slot="${clock(m)} to ${clock(m + service.minutes)}"><span><b>${clock(m)}</b><small>to ${clock(m + service.minutes)}</small></span></label>`).join('')}</div></fieldset>` : '';
+    }).join('')}
+    <p class="bk-pick" data-pick aria-live="polite" hidden>${esc(service.name)} · ${dayLabel(day)} · <b data-pick-time></b></p>
     <div class="fields">
       <label>Name <input name="name" required maxlength="60" value="${esc(v.name)}" autocomplete="name"></label>
       <label>Phone number <input name="phone" required inputmode="tel" value="${esc(v.phone)}" autocomplete="tel" placeholder="0803 123 4567"></label>

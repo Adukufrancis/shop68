@@ -11,21 +11,21 @@ const supportEmail = () => process.env.SUPPORT_EMAIL || '';
 const legalName = () => process.env.LEGAL_NAME || 'Shop68';
 function contact() {
   const bits = [supportWa() && `<a href="https://wa.me/${supportWa()}">WhatsApp</a>`, supportEmail() && `<a href="mailto:${esc(supportEmail())}">${esc(supportEmail())}</a>`].filter(Boolean);
-  return bits.length ? bits.join(' or ') : 'the contact details on our home page';
+  return bits.length ? bits.join(' or ') : 'the details on our <a href="/help">help page</a>';
 }
 const foot = () => `<footer class="foot"><div class="w">
   <div class="ft-top">
-    <div class="ft-brand"><a href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="122" height="34"></a>
+    <div class="ft-brand"><a href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="129" height="34"></a>
       <p>One link for your business: sell products, take food orders and bookings, and get paid by Paystack, transfer or on delivery.</p></div>
     <nav aria-label="Platform"><b>Platform</b><a href="/#features">Features</a><a href="/themes">Themes</a><a href="/#pricing">Pricing</a><a href="/#demos">Demo stores</a></nav>
     <nav aria-label="Business types"><b>Business types</b><a href="/#kind-products">Products</a><a href="/#kind-food">Food</a><a href="/#kind-bookings">Bookings</a></nav>
     <nav aria-label="Account"><b>Account</b><a href="/login">Log in</a><a href="/signup">Create a store</a></nav>
-    <nav aria-label="Support"><b>Support</b><a href="/#faq">Questions</a>${supportWa() ? `<a href="https://wa.me/${supportWa()}">WhatsApp us</a>` : ''}${supportEmail() ? `<a href="mailto:${esc(supportEmail())}">Email us</a>` : ''}<a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a></nav>
+    <nav aria-label="Support"><b>Support</b><a href="/help">Help and contact</a><a href="/#faq">Questions</a>${supportWa() ? `<a href="https://wa.me/${supportWa()}">WhatsApp us</a>` : ''}${supportEmail() ? `<a href="mailto:${esc(supportEmail())}">Email us</a>` : ''}<a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a></nav>
   </div>
   <div class="ft-end"><span>© ${new Date().getFullYear()} ${esc(legalName())}</span><span>Made for businesses in Nigeria</span></div>
 </div></footer>`;
 
-const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="122" height="34"></a><nav>${owner
+const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="129" height="34"></a><nav>${owner
   ? '<a class="btn accent sm" href="/admin">Your store</a>'
   : '<a class="hide-s" href="/#demos">Demos</a><a class="hide-s" href="/themes">Themes</a><a class="hide-s" href="/#pricing">Pricing</a><a class="hide-xs" href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a><details class="mnav"><summary aria-label="More pages">Menu</summary><div><a href="/#demos">Demo stores</a><a href="/themes">Themes</a><a href="/#pricing">Pricing</a><a href="/#faq">Questions</a><a class="mn-login" href="/login">Log in</a></div></details>'}</nav></div></header>`;
 
@@ -488,7 +488,7 @@ function auth({ title, side = 'login', body }) {
     title: `${title} · Shop68`, css: ['site'], bodyClass: 'auth-pg',
     body: `<div class="auth">
   <aside class="auth-side" aria-hidden="true">
-    <a class="brand" href="/"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="" width="122" height="34"></a>
+    <a class="brand" href="/"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="" width="129" height="34"></a>
     <div class="as-copy"><h2>${sides.h}</h2><p>${sides.p}</p></div>
     <div class="as-feed">
       <div class="as-note n1"><span class="as-ic ok">₦</span><div><b>New order · ₦41,500</b><small>Paid with Paystack · Adire House</small></div></div>
@@ -499,7 +499,7 @@ function auth({ title, side = 'login', body }) {
     <ul class="as-points"><li>Paystack, transfer or pay on delivery</li><li>Delivery fees by area</li><li>Runs on your phone</li></ul>
   </aside>
   <main class="auth-main">
-    <a class="brand auth-mobile-brand" href="/"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="122" height="34"></a>
+    <a class="brand auth-mobile-brand" href="/"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="129" height="34"></a>
     <div class="auth-card">${body}</div>
     <p class="auth-foot"><a href="/">Home</a><a href="/#pricing">Pricing</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>
   </main>
@@ -594,6 +594,7 @@ export const terms = () => legal('Terms of Service', '19 December 2026', [
     'We may hide, pause or close a store that breaks these terms, puts customers at risk or gets serious complaints. Where we can, we will tell you first and give you a chance to fix it.'],
   ['Payments', 'Customers pay you directly: on delivery, by bank transfer to your account, or through your own Paystack account. Shop68 does not hold your customers\' money. Paystack\'s own terms and fees apply to payments made through Paystack. Always confirm a transfer in your bank app before you deliver: screenshots and alerts can be faked.'],
   ['Plans and billing', `The Free plan costs nothing. Pro is paid in advance for one or twelve months through Paystack, and starts as soon as the payment is confirmed. It does not renew by itself. When it ends, your store moves back to Free: Paystack checkout and the WhatsApp assistant switch off, and you can't add more than the Free limit, but nothing you have already added is deleted. We do not refund time already paid for, unless the law requires it or we have made a mistake. We will give at least 30 days' notice of a price change, and it will not affect time you have already paid for.`],
+  ['Refunds and cancellations', 'Customers buy from store owners, not from Shop68, so refunds, returns, cancellations and missed bookings are agreed between the customer and the store. Store owners should say their own policy clearly on their store. A refund of a Paystack payment is made by the store owner from their own Paystack dashboard; a refund of a bank transfer is sent back by the store owner. Shop68 cannot reverse or refund a customer\'s payment to a store.', 'For Shop68 plans, see Plans and billing below.'],
   ['The WhatsApp assistant', 'The assistant writes replies from your store\'s details and the notes you give it. It can make mistakes. You are responsible for the messages sent from your WhatsApp number, for following WhatsApp\'s and Meta\'s rules, and for checking chats it hands to you.'],
   ['Customers\' information', 'You will receive your customers\' names, phone numbers and addresses. Use them only to serve those customers, keep them safe, and follow the Nigeria Data Protection Act 2023. Do not send customers marketing they have not agreed to.'],
   ['Our service', 'We work to keep Shop68 running and safe, but we cannot promise it will never be slow, unavailable or free of errors. We may change features over time. As far as the law allows, Shop68 is not responsible for lost sales, lost profits or indirect losses, and our total responsibility to you is limited to what you paid us in the three months before the problem.'],
@@ -616,6 +617,37 @@ export const privacy = () => legal('Privacy Policy', '19 December 2026', [
   ['Security', 'We use encrypted connections, scramble passwords, encrypt payment and WhatsApp keys, and limit who can reach our systems. No service is perfectly secure, so if we learn of a breach that affects you, we will tell you and the regulator as the law requires.'],
   ['Changes', 'If we change this policy in an important way, we will say so here and, for store owners, in the dashboard or by email.'],
 ]);
+
+// ---------------------------------------------------------------- help and contact
+// Only real contact details from Render (SUPPORT_WHATSAPP, SUPPORT_EMAIL). Nothing invented: no office, phone line or registration.
+export const help = () => {
+  const wa = supportWa(), em = supportEmail();
+  const ways = [wa && `<li><a class="btn accent" href="https://wa.me/${wa}">Message us on WhatsApp</a></li>`, em && `<li><a class="btn line" href="mailto:${esc(em)}">Email ${esc(em)}</a></li>`].filter(Boolean);
+  return page({
+    title: 'Help and contact · Shop68', css: ['site'], desc: 'How to reach Shop68, and who to contact about an order, a booking, a payment or a refund.',
+    body: `${top(null)}<main class="w legal help">
+<h1>Help and contact</h1>
+<p class="lead-d">Shop68 runs the online stores. Each store is run by its own business. Who to contact depends on what you need.</p>
+<h2>Store owners</h2>
+<p>For help with your account, your store, your plan or a payment to Shop68, contact the Shop68 team:</p>
+${ways.length ? `<ul class="help-ways">${ways.join('')}</ul>` : '<p class="muted">Our support contacts are being set up. Please check back soon.</p>'}
+<p>Forgot your password? <a href="/forgot">Reset it here</a>.</p>
+<h2>Customers of a store</h2>
+<p>Your order or booking is with the business you bought from. For delivery times, changes, cancellations, refunds or a problem with what you received, contact that business: their WhatsApp and address are on their store page and on your receipt. Keep your order or booking code handy.</p>
+<p>If a store has misled you or you think it is a scam, tell us${ways.length ? ' using the details above' : ''}, with the store link and your order code. We can pause or close stores that break our <a href="/terms">terms</a>.</p>
+<h2>Payments and fees</h2>
+<ul>
+<li>Card, bank transfer and USSD payments through Paystack go straight to the store owner's own Paystack account. Paystack processes them, and charges the store owner its own fee, shown on Paystack's pricing page. Shop68 takes no percentage of sales.</li>
+<li>Bank transfers to a store's account and pay on delivery are between the customer and the store. Shop68 never holds customers' money.</li>
+<li>Shop68 plans (Pro and Business) are paid to Shop68 through Paystack, in advance, and never renew by themselves.</li>
+</ul>
+<h2>Refunds and cancellations</h2>
+<p>Refunds for orders and bookings are decided and paid by the store. Shop68 cannot reverse a payment made to a store. For Shop68 plans, we do not refund time already paid for unless the law requires it or we made a mistake. The full rules are in our <a href="/terms">terms of service</a>.</p>
+<h2>Your data</h2>
+<p>To see, correct or delete your information, or to delete a store, contact us as above. Our <a href="/privacy">privacy policy</a> explains what we keep and why.</p>
+</main>${foot()}`,
+  });
+};
 
 // ---------------------------------------------------------------- theme gallery
 const SAMPLE = { adire: 'demofashion', chalk: 'demofashion', oxblood: 'demosalon', lagoon: 'demokitchen', shea: 'demokitchen' };

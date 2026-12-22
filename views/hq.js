@@ -4,7 +4,7 @@ import { isPro, planName } from '../plans.js';
 
 const frame = (me, title, body) => page({
   title: `${title} · Shop68 HQ`, css: ['admin'], js: ['admin'], bodyClass: 'admin',
-  body: `<div class="hq"><header class="hq-top"><a href="/hq" class="logo"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="108" height="30"></a><span class="hq-tag">${icon('shield', 'ic sm')} HQ</span><span class="grow"></span><span class="muted-l">${esc(me.name)}</span><a class="btn ghost sm" href="/admin">Your store</a></header>
+  body: `<div class="hq"><header class="hq-top"><a href="/hq" class="logo"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="114" height="30"></a><span class="hq-tag">${icon('shield', 'ic sm')} HQ</span><span class="grow"></span><span class="muted-l">${esc(me.name)}</span><a class="btn ghost sm" href="/admin">Your store</a></header>
 <main class="content wide">${body}</main></div>`,
 });
 const date = (d) => new Date(d).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' });

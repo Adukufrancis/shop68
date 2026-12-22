@@ -1,6 +1,6 @@
 import { esc } from '../lib.js';
 
-export const V = '34'; // bump to refresh cached CSS/JS
+export const V = '37'; // bump to refresh cached CSS/JS
 
 // Absolute address for link previews (WhatsApp, Facebook and X need a full URL).
 const abs = (p) => (process.env.PUBLIC_URL || '').replace(/\/$/, '') + p;
@@ -14,7 +14,7 @@ function icons(icon) {
 <link rel="manifest" href="/static/brand/site.webmanifest">`;
 }
 
-export function page({ title, body, css = [], js = [], head = '', desc = '', bodyClass = '', icon = '', image = '/static/brand/og.png', theme = '#13213d' }) {
+export function page({ title, body, css = [], js = [], head = '', desc = '', bodyClass = '', icon = '', image = '/static/brand/og.png', theme = '#0f1b33' }) {
   return `<!doctype html>
 <html lang="en">
 <head>

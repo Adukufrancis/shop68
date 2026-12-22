@@ -1,33 +1,34 @@
 # Shop68 logo
 
-**Idea:** a market stall's scalloped awning over 68. Every business gets its own stall online.
-The 68 comes from 68 Resource Limited.
+**Idea:** the wordmark "shop68", where the s is the Exchange: two identical halves, one turned to face the other,
+meeting at a single seam. The navy half is the platform, the orange half is the business. "shop" is heavy, "68" is
+light, like a model number. The 68 comes from 68 Resource Limited.
+
+Type: Schibsted Grotesk ExtraBold ("hop") and Regular ("68"), drawn as outlines. The s is drawn on a grid, not typed.
 
 ## Files
 | File | Use |
 |---|---|
 | `shop68-horizontal.svg` | Main logo on light backgrounds |
-| `shop68-horizontal-reversed.svg` | On indigo or other dark backgrounds |
+| `shop68-horizontal-reversed.svg` | On navy or other dark backgrounds |
+| `shop68-horizontal-black.svg` / `-white` | One colour: black, or white on black |
 | `shop68-stacked.svg` | Square-ish spaces (flyers, profile banners) |
-| `shop68-symbol.svg` / `-reversed` / `-black` | The stall on its own; black for one-colour print |
-| `shop68-symbol-small.svg` | Below 48 px (three scallops, bigger 68) |
+| `shop68-symbol.svg` / `-reversed` / `-black` / `-small` | The Exchange s on its own |
 | `shop68-app-icon.svg`, `shop68-maskable.svg` | Phone home screen / app icons |
-| `favicon.ico`, `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png` | Browser tab and home screen |
+| `favicon.ico`, `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png` | Browser tab and home screen |
 | `og.png` | Link preview picture (WhatsApp, X, Facebook) |
 
 ## Colours
-| | HEX | RGB |
-|---|---|---|
-| Indigo | `#13213D` | 19, 33, 61 |
-| Palm-oil orange | `#FF6A13` | 255, 106, 19 |
-| White | `#FFFFFF` | |
+| | HEX |
+|---|---|
+| Midnight (navy) | `#0F1B33` |
+| Ember (orange) | `#E2571A` |
+| Warm white | `#F6F3EC` |
+| Black / White | `#000000` / `#FFFFFF` |
 
-The awning is always orange, except on an orange background, where it turns indigo.
+On dark backgrounds "shop" turns white; the orange half of the s and the 68 stay Ember.
 
 ## Rules
-- **Clear space:** keep empty space around the logo at least the height of the awning.
-- **Smallest size:** symbol 16 px (use the small version below 48 px); horizontal logo 96 px wide.
-- **Don't** stretch it, recolour the awning, add shadows or outlines, rotate it, or put it on busy photos.
-- **Type:** the word "shop68" is Bricolage Grotesque ExtraBold (Open Font Licence), turned into shapes.
-
-Trademark: do a proper trademark search before registering.
+- **Clear space:** at least the height of the s on every side.
+- **Smallest size:** horizontal logo 96 px wide; below that, use the symbol or app icon (works down to 16 px).
+- **Don't** stretch it, change its colours, swap the halves of the s, add shadows, gradients or outlines, rotate it, or put it on busy photos.

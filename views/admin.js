@@ -46,7 +46,7 @@ export function shell({ owner, biz, active, title, body, msg, err, actions = '',
     bodyClass: 'admin',
     body: `<div class="frame">
 <aside class="side" id="side">
-  <a class="logo" href="/admin" aria-label="Shop68"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="108" height="30"></a>
+  <a class="logo" href="/admin" aria-label="Shop68"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="114" height="30"></a>
   <div class="biz"><b>${esc(biz.name)}</b><span>${esc(owner.name)}</span></div>
   <nav>${nav.map(([ic, href, label]) => `<a href="${href}" class="${active === href ? 'on' : ''}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>
   <form method="post" action="/logout" class="out"><button class="logout">${icon('out', 'ic sm')} Log out</button></form>
@@ -75,24 +75,25 @@ ${days.map((d, i) => { const h = Math.round((d.kobo / max) * (H - 8)); return `<
 </svg></figure>`;
 }
 
-export function home({ owner, biz, host, stats, days, todo, recent, steps, msg, err }) {
+export function home({ owner, biz, host, stats, days, todo, recent, next = [], steps, msg, err }) {
   const w = modeWords(biz.mode);
   const left = steps.filter((s) => !s.done);
   return shell({
     owner, biz, host, msg, err, active: '/admin', title: `Good to see you, ${owner.name.split(' ')[0]}`,
     body: `${biz.onboarded ? '' : '<section class="card setup"><h2>Finish your 2-minute set-up</h2><p class="muted">Pick a look, add your first item, delivery and payment.</p><p><a class="btn accent" href="/admin/welcome">Continue set-up</a></p></section>'}${left.length && biz.onboarded ? `<section class="card setup"><h2>Finish setting up</h2><p class="muted">${steps.length - left.length} of ${steps.length} done. Pages with photos and payment options get more ${w.sales.toLowerCase()}.</p>
   <ol class="steps">${steps.map((s) => `<li class="${s.done ? 'done' : ''}"><a href="${s.href}">${esc(s.label)}</a></li>`).join('')}</ol></section>` : ''}
+<div class="cols lead">
+  <section class="card attn${todo.length ? ' on' : ''}"><h2>Needs your attention</h2>${todo.length ? `<ul class="todo">${todo.map((t) => `<li><a href="${t.href}">${esc(t.text)}</a></li>`).join('')}</ul>` : '<p class="muted">You are up to date. New orders, bookings and transfers to check will show here.</p>'}</section>
+  <section class="card"><h2>${{ bookings: 'Coming up this week', food: 'To cook and deliver', products: 'Confirmed, ready to send' }[biz.mode]}</h2>${next.length ? `<ul class="recent nextup">${next.map((r) => `<li><a href="${r.href}"><b>${esc(r.when)} · ${esc(r.name)}</b><span>${esc(r.what)}</span></a><span class="r">${statusPill(r.status)}</span></li>`).join('')}</ul><p class="small"><a href="/admin/sales">See all ${w.sales.toLowerCase()}</a></p>` : `<p class="muted">${{ bookings: 'No bookings in the next 7 days.', food: 'No orders to deliver in the next 3 days.', products: 'No confirmed orders waiting to be sent.' }[biz.mode]}</p>`}</section>
+</div>
 <section class="card"><div class="stats">
   <div><span>Sales, last 30 days</span><b>${naira(stats.sales)}</b></div>
   <div><span>${w.sales}</span><b>${stats.count.toLocaleString('en-NG')}</b></div>
   <div><span>Average ${w.sale}</span><b>${stats.paid ? naira(Math.round(stats.sales / stats.paid / 100) * 100) : '—'}</b></div>
   <div><span>Customers</span><b>${stats.customers.toLocaleString('en-NG')}</b></div>
 </div>
-<h2 class="sub">Last 14 days</h2>${chart(days)}<p class="muted small">Counts ${w.sales.toLowerCase()} that are paid or done.</p></section>
-<div class="cols">
-  <section class="card"><h2>Needs your attention</h2>${todo.length ? `<ul class="todo">${todo.map((t) => `<li><a href="${t.href}">${esc(t.text)}</a></li>`).join('')}</ul>` : '<p class="muted">Nothing waiting. New orders and payments to check will show here.</p>'}</section>
-  <section class="card"><h2>Latest ${w.sales.toLowerCase()}</h2>${recent.length ? `<ul class="recent">${recent.map((r) => `<li><a href="${r.href}"><b>${esc(r.name)}</b><span>${esc(r.what)}</span></a><span class="r">${naira(r.kobo)}${statusPill(r.status)}</span></li>`).join('')}</ul>` : `<p class="muted">No ${w.sales.toLowerCase()} yet. Share your link on WhatsApp to get the first one.</p>`}</section>
-</div>`,
+<h2 class="sub">Last 14 days</h2>${days.some((d) => d.kobo) ? `${chart(days)}<p class="muted small">Counts ${w.sales.toLowerCase()} that are paid or done.</p>` : `<p class="muted">Your daily sales will show here once ${w.sales.toLowerCase()} are paid or done.</p>`}</section>
+<section class="card"><h2>Latest ${w.sales.toLowerCase()}</h2>${recent.length ? `<ul class="recent">${recent.map((r) => `<li><a href="${r.href}"><b>${esc(r.name)}</b><span>${esc(r.what)}</span></a><span class="r">${naira(r.kobo)}${statusPill(r.status)}</span></li>`).join('')}</ul>` : `<p class="muted">No ${w.sales.toLowerCase()} yet. Share your link on WhatsApp to get the first one.</p>`}</section>`,
   });
 }
 

@@ -18,8 +18,8 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#13213d",
-  "background_color": "#13213d",
+  "theme_color": "#0f1b33",
+  "background_color": "#0f1b33",
   "display": "standalone",
   "short_name": "Shop68",
   "start_url": "/admin"
