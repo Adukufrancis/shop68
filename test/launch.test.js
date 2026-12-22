@@ -750,3 +750,91 @@ test('the home page booking example is the real picker with the salon’s real s
   assert.doesNotMatch(home, /Sales, last 30 days<\/small><b>₦510,500/);
   assert.match(home, /<b>₦509,200<\/b>[\s\S]*?<b>38<\/b>[\s\S]*?<b>₦13,400<\/b>/, '509,200 ÷ 38 = 13,400 exactly');
 });
+
+test('sign-in code: password, then an emailed code on a new browser; remembered browsers skip it', async () => {
+  await signup('08039120880', 'codeshop', { email: 'code880@example.com' });
+  await db.q("UPDATE owners SET email_verified = true WHERE phone = '2348039120880'");
+  app_.locals.loginCodes = true;
+  try {
+    const login = { phone: '08039120880', password: 'password123' };
+    const codeFrom = (m) => m.subject.match(/^(\d{6}) is your Shop68 sign-in code/)[1];
+    // Wrong password: no code, no email.
+    const before = mails.length;
+    let c = browser(), r = await c.post('/login', { ...login, password: 'nope' }, ip());
+    assert.equal(r.status, 401); assert.equal(mails.length, before);
+    // Right password: not signed in yet, a code goes to the confirmed email.
+    r = await c.post('/login', login, ip());
+    assert.equal(r.location, '/login/code');
+    assert.equal(mails.at(-1).to, 'code880@example.com');
+    const code = codeFrom(mails.at(-1));
+    assert.equal((await c.get('/admin')).location, '/login', 'the password alone does not sign in');
+    assert.match((await c.get('/login/code')).text, /co•+@example\.com/);
+    // A wrong code counts down; the right one signs in and remembers this browser.
+    const wrong = code === '000000' ? '111111' : '000000';
+    r = await c.post('/login/code', { code: wrong }, ip());
+    assert.equal(r.status, 400); assert.match(r.text, /4 tries left/);
+    r = await c.post('/login/code', { code, remember: '1' }, ip());
+    assert.equal(r.location, '/admin');
+    assert.equal((await c.get('/admin')).status, 200);
+    // The same code can't be used twice.
+    assert.equal((await browser().post('/login/code', { code }, ip())).location, '/login?expired_code=1');
+    // Later, from the remembered browser: straight in, no code.
+    const dev = c.cookie().split('; ').find((x) => x.startsWith('s68dev='));
+    const again = browser(); again.setCookie(dev);
+    const n = mails.length;
+    r = await again.post('/login', login, ip());
+    assert.equal(r.location, '/admin'); assert.equal(mails.length, n, 'no code for a remembered browser');
+    // Five wrong codes end the attempt.
+    const d = browser(); await d.post('/login', login, ip());
+    for (let i = 0; i < 4; i++) await d.post('/login/code', { code: wrong }, ip());
+    r = await d.post('/login/code', { code: wrong }, ip());
+    assert.match(r.text, /Too many wrong codes/);
+    assert.equal((await d.get('/admin')).location, '/login');
+    // A new password forgets every remembered browser.
+    const o = await db.one("SELECT id FROM owners WHERE phone = '2348039120880'");
+    await db.q('DELETE FROM trusted_devices WHERE owner_id = $1', [o.id]);
+    assert.equal((await again.post('/login', login, ip())).location, '/login/code');
+  } finally { app_.locals.loginCodes = false; }
+});
+
+test('sign-in code is skipped when the email is not confirmed or email is not set up, so nobody is locked out', async () => {
+  await signup('08039120881', 'nocodeshop', { email: 'code881@example.com' });
+  app_.locals.loginCodes = true;
+  try {
+    assert.equal((await browser().post('/login', { phone: '08039120881', password: 'password123' }, ip())).location, '/admin', 'unconfirmed email: password only');
+  } finally { app_.locals.loginCodes = false; }
+  await db.q("UPDATE owners SET email_verified = true WHERE phone = '2348039120881'");
+  assert.equal((await browser().post('/login', { phone: '08039120881', password: 'password123' }, ip())).location, '/admin', 'email not set up: password only');
+});
+
+test('sign-up confirms the email with a 6-digit code before the dashboard opens (when email is set up)', async () => {
+  app_.locals.loginCodes = true;
+  try {
+    const before = mails.length;
+    const c = browser();
+    let r = await c.post('/signup', { name: 'Bola Ade', phone: '08039120770', password: 'password123', agree: 'on', email: 'bola770@exmaple.com' }, ip());
+    assert.equal(r.location, '/signup/verify');
+    assert.equal((await c.get('/admin')).location, '/signup/verify', 'the dashboard waits for the code');
+    assert.match((await c.get('/signup/verify')).text, /bola770@exmaple\.com/);
+    assert.equal(mails.length, before + 1);
+    // A typo in the address: fix it and a new code goes to the new address.
+    await new Promise((ok) => setTimeout(ok, 5));
+    r = await c.post('/signup/verify/email', { email: 'bola770@example.com' }, ip());
+    assert.equal(r.location, '/signup/verify?sent=1');
+    const m = mails.at(-1);
+    assert.equal(m.to, 'bola770@example.com');
+    const code = m.subject.match(/^(\d{6}) is your Shop68 confirmation code/)[1];
+    r = await c.post('/signup/verify', { code: code === '000000' ? '111111' : '000000' }, ip());
+    assert.equal(r.status, 400); assert.match(r.text, /4 tries left/);
+    r = await c.post('/signup/verify', { code }, ip());
+    assert.equal(r.location, '/admin/welcome', 'on to the set-up guide');
+    const o = await db.one("SELECT email, email_verified FROM owners WHERE phone = '2348039120770'");
+    assert.deepEqual(o, { email: 'bola770@example.com', email_verified: true });
+    assert.equal((await c.get('/admin/welcome')).status, 200);
+    // This browser proved the email, so logging in here later needs no sign-in code.
+    const n = mails.length;
+    const again = browser(); again.setCookie(c.cookie().split('; ').find((x) => x.startsWith('s68dev=')));
+    assert.equal((await again.post('/login', { phone: '08039120770', password: 'password123' }, ip())).location, '/admin');
+    assert.equal(mails.length, n);
+  } finally { app_.locals.loginCodes = false; }
+});

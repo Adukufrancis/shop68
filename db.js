@@ -208,4 +208,25 @@ CREATE TABLE IF NOT EXISTS plan_payments (
   paid_at TIMESTAMPTZ
 );
 ALTER TABLE plan_payments ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'pro';
+-- Sign-in codes: after the password, a 6-digit code by email on a browser the owner hasn't used before.
+CREATE TABLE IF NOT EXISTS login_codes (
+  id SERIAL PRIMARY KEY,
+  owner_id INT NOT NULL REFERENCES owners(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  tries INT NOT NULL DEFAULT 0,
+  sends INT NOT NULL DEFAULT 1,
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  used BOOLEAN NOT NULL DEFAULT false
+);
+-- Browsers that passed a sign-in code, remembered for 30 days (only a hash of the cookie is kept).
+CREATE TABLE IF NOT EXISTS trusted_devices (
+  id SERIAL PRIMARY KEY,
+  owner_id INT NOT NULL REFERENCES owners(id) ON DELETE CASCADE,
+  token_hash TEXT UNIQUE NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS trusted_devices_owner ON trusted_devices (owner_id);
+ALTER TABLE login_codes ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'login';   -- 'login', or 'verify' (confirming the email at sign-up)
 `;

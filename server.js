@@ -13,6 +13,7 @@ import { mountPlan } from './routes/plan.js';
 import { mountHq } from './routes/hq.js';
 import { mailer } from './mailer.js';
 import { makeAlerts } from './alerts.js';
+import { mountSignin } from './routes/signin.js';
 import { isBusiness } from './plans.js';
 import { THEMES } from './themes.js';
 import { mountWelcome } from './routes/welcome.js';
@@ -70,6 +71,8 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   const setSession = (res, id, v = 0) => res.cookie('s68', L.signSession(`${id}v${v}`, secret), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 30 * 86400000, path: '/' });
   const mustOwn = h(async (req, res, next) => {
     if (!req.owner) return res.redirect('/login');
+    // With email set up, the dashboard waits until the owner has confirmed their email with a code.
+    if (app.locals.loginCodes && !req.owner.email_verified) return res.redirect('/signup/verify');
     req.biz = await db.one('SELECT * FROM businesses WHERE owner_id = $1', [req.owner.id]);
     if (!req.biz) return res.redirect('/signup');
     next();
@@ -113,6 +116,8 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
         return o.id;
       });
       setSession(res, id);
+      // With email set up, the next step is the 6-digit code that confirms the email; otherwise the confirm link as before.
+      if (app.locals.loginCodes) return res.redirect('/signup/verify');
       await app.locals.sendVerify(req, { id, name, email });
       res.redirect('/admin/welcome');
     } catch (e) {
@@ -120,15 +125,7 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
       return fail(/slug/.test(e.constraint || e.detail) ? `shop68.ng/${slug} is taken. Try another link.` : 'That phone number already has a store. Log in instead.');
     }
   }));
-  app.get('/login', (req, res) => (req.owner ? res.redirect('/admin') : res.send(Site.login({ note: req.query.confirmed ? 'Your email is confirmed. Log in to continue.' : '', error: req.query.expired ? 'That link has expired. Log in and send a new one from your dashboard.' : '' }))));
-  app.post('/login', h(async (req, res) => {
-    const v = req.body, ph = L.phone(v.phone);
-    if (!signInLimit(req.ip)) return res.status(429).send(Site.login({ error: 'Too many tries. Wait a few minutes and try again.', v }));
-    const o = ph && await db.one('SELECT id, pass_hash, session_v FROM owners WHERE phone = $1', [ph]);
-    if (!o || !L.checkPassword(String(v.password || ''), o.pass_hash)) return res.status(401).send(Site.login({ error: 'That phone number and password do not match.', v }));
-    setSession(res, o.id, o.session_v);
-    res.redirect('/admin');
-  }));
+  app.get('/login', (req, res) => (req.owner ? res.redirect('/admin') : res.send(Site.login({ note: req.query.confirmed ? 'Your email is confirmed. Log in to continue.' : '', error: req.query.expired ? 'That link has expired. Log in and send a new one from your dashboard.' : req.query.expired_code ? 'Your sign-in code has expired. Log in again to get a new one.' : '' }))));
   // For Render's health check and any uptime monitor: 200 only when the database answers.
   app.get('/healthz', h(async (req, res) => {
     try { await db.one('SELECT 1 AS ok'); res.set('Cache-Control', 'no-store').json({ ok: true }); }
@@ -157,6 +154,7 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   }
   const alerts = makeAlerts({ db, send });
   const sales = salesRules(db, { onNew: alerts }), pay = paystack(fetchImpl);
+  mountSignin(app, { db, h, secret, now, send, setSession, signInLimit });
   const { makeLink, sendVerify } = mountAccount(app, { db, h, secret, now, host, send, setSession });
   app.locals.sendVerify = sendVerify;
   mountHq(app, { db, h, now, host, makeLink });

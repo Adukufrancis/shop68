@@ -555,6 +555,41 @@ ${flash(note)}${flash(error, 'err')}
   });
 }
 
+/** After the password, on a new browser: the 6-digit code from the owner's email. */
+export function loginCode({ email, error, note }) {
+  return auth({
+    title: 'Enter your code', side: 'login',
+    body: `<h1>Check your email</h1><p class="auth-sub">${email ? `We sent a 6-digit code to <b>${esc(email)}</b>.` : 'We sent a 6-digit code to your email.'} It works for 10 minutes.</p>
+${flash(note)}${flash(error, 'err')}
+<form method="post" action="/login/code" class="stack">
+  <label>6-digit code <input name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" class="code-in" autofocus></label>
+  <label class="agree"><input type="checkbox" name="remember" value="1" checked> Remember this browser for 30 days</label>
+  <button class="btn accent block">Log in</button>
+</form>
+<form method="post" action="/login/code/resend" class="auth-alt"><span>No email? Check your spam folder, or </span><button class="linkish">send a new code</button></form>
+<p class="auth-alt"><a href="/login">Back to log in</a></p>`,
+  });
+}
+
+/** Step after creating the account: the 6-digit code that confirms the owner's email. */
+export function verifyEmail({ email, error, note }) {
+  return auth({
+    title: 'Confirm your email', side: 'signup',
+    body: `<p class="step-l">Step 1 of 6 · Confirm your email</p><h1>Check your email</h1><p class="auth-sub">We sent a 6-digit code to <b>${esc(email)}</b>. New orders, bookings and sign-in codes go to this address, so let’s make sure it’s right.</p>
+${flash(note)}${flash(error, 'err')}
+<form method="post" action="/signup/verify" class="stack">
+  <label>6-digit code <input name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" class="code-in" autofocus></label>
+  <button class="btn accent block">Confirm and continue</button>
+</form>
+<form method="post" action="/signup/verify/resend" class="auth-alt"><span>No email? Check your spam folder, or </span><button class="linkish">send a new code</button></form>
+<details class="auth-alt"><summary class="linkish">Wrong email address?</summary>
+<form method="post" action="/signup/verify/email" class="stack" style="margin-top:12px;text-align:left">
+  <label>Your email <input name="email" type="email" required maxlength="120" autocomplete="email" value="${esc(email)}"></label>
+  <button class="btn line block">Save and send a new code</button>
+</form></details>`,
+  });
+}
+
 export const notFound = () => page({ title: 'Not found · Shop68', css: ['site'], body: `${top(null)}<main class="w narrow form-page"><h1>That page isn't here</h1><p>Check the link, or <a href="/">go to Shop68</a>.</p></main>` });
 
 // ---------------------------------------------------------------- forgotten password
@@ -624,7 +659,7 @@ export const privacy = () => legal('Privacy Policy', '22 December 2026', [
     'Some of these providers store data outside Nigeria. We use them only with appropriate safeguards, as the Nigeria Data Protection Act allows. We share information with authorities only when the law requires it.'],
   ['How long we keep it', 'We keep account and store data while the store is open. When a store owner deletes their store in Settings, the store and its data (products, photos, orders, bookings, customers and WhatsApp chats) are removed from Shop68 straight away. Copies can remain for a short time in our database provider\'s backups until those expire. Paystack keeps its own records of payments made through it, under its own terms.'],
   ['Your rights', `You can ask to see, correct or delete your information, ask us to stop using it, or ask for a copy. Message us on ${contact()}. If you are a customer of a store, you can also contact the store directly. If you are not happy with our answer, you can complain to the Nigeria Data Protection Commission.`],
-  ['Cookies', 'We use one cookie to keep store owners logged in. Stores keep your cart on your own device. We do not use advertising cookies.'],
+  ['Cookies', 'Store owners get a cookie that keeps them logged in, a short-lived one while they enter a sign-in code, and, if they choose, one that remembers their browser for 30 days so they are not asked for a code every time. Stores keep your cart on your own device. We do not use advertising cookies.'],
   ['Security', 'We use encrypted connections, scramble passwords, encrypt payment and WhatsApp keys, and limit who can reach our systems. No service is perfectly secure, so if we learn of a breach that affects you, we will tell you and the regulator as the law requires.'],
   ['Changes', 'If we change this policy in an important way, we will say so here and, for store owners, in the dashboard or by email.'],
 ]);

@@ -83,6 +83,13 @@ uptime monitor (for example UptimeRobot) at it too, so you hear when the site is
 5. **Demo store photos** are drawn/generated stand-ins. Replace them with real, licensed photos before promoting the demos.
 6. **Lawyer review** of `/terms`, `/privacy` and `/help`.
 
+**Sign-in codes.** Once `RESEND_API_KEY` is set, owners with a confirmed email get a 6-digit code by email after
+their password when they log in on a new browser; a browser that passes it is remembered for 30 days (changing the
+password forgets them all). New owners confirm their email with a 6-digit code right after
+signing up, before the dashboard opens; existing owners who haven't confirmed are asked for a code the next time they
+open the dashboard (they can correct a wrong address on that page). Without `RESEND_API_KEY` all of this is off and
+the password alone signs in, so nobody is locked out while email isn't working.
+
 **Data and photos.** Everything, including uploaded photos (table `photos`), is in the Neon Postgres database, not on
 Render's disk, so redeploys and restarts lose nothing. Photos are shrunk in the browser and capped at 2 MB each. Neon's
 free plan has a small storage limit and a short restore window: upgrade Neon before you have many stores, and know how to

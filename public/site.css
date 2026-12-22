@@ -706,3 +706,5 @@ fieldset { border: 0; margin: 0; padding: 0; } legend { font-weight: 600; margin
 /* hero store preview: the logo letter is drawn by CSS so the page text reads "Adire House", not "AAdire House" */
 .sp-logo::before { content: attr(data-l); }
 .sp-open:not(.open) { color: var(--muted); } .sp-open:not(.open)::before { background: #a3a9b5; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer; }
+.linkish:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }

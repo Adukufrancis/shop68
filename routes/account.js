@@ -20,6 +20,7 @@ export function mountAccount(app, { db, h, secret, now, host, send, setSession }
   async function setPassword(res, ownerId, resetId, password) {
     const o = await db.one('UPDATE owners SET pass_hash = $2, session_v = session_v + 1 WHERE id = $1 RETURNING id, session_v', [ownerId, L.hashPassword(password)]);
     await db.q('UPDATE resets SET used = true WHERE owner_id = $1', [ownerId]);
+    await db.q('DELETE FROM trusted_devices WHERE owner_id = $1', [ownerId]);   // a new password: every browser proves itself again
     setSession(res, o.id, o.session_v);
     res.redirect('/admin?msg=' + encodeURIComponent('Your password is changed. You are logged in.'));
   }
