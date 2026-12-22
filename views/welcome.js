@@ -11,7 +11,7 @@ function frame(biz, step, body) {
   return page({
     title: `Set up · ${biz.name}`, css: ['admin'], js: ['admin'], bodyClass: 'admin welcome-pg',
     body: `<div class="wl">
-<header class="wl-top"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="106" height="28">${step < 6 ? '<form method="post" action="/admin/welcome/skip"><button class="btn ghost sm">Finish later</button></form>' : ''}</header>
+<header class="wl-top"><img src="/static/brand/shop68-horizontal.svg?v=2" alt="Shop68" width="106" height="28">${step < 6 ? '<form method="post" action="/admin/welcome/skip"><button class="btn ghost sm">Finish later</button></form>' : ''}</header>
 <ol class="wl-steps six" aria-label="Set-up steps">${STEPS.map((s, i) => { const n = i + 1, done = n < step || step === 6; return `<li class="${done ? 'done' : n === step ? 'on' : ''}"${n === step ? ' aria-current="step"' : ''}><i>${done ? '✓' : n}</i><span>${s}</span></li>`; }).join('')}</ol>
 <main class="wl-card"><p class="wl-n">Step ${step} of 6</p>${body}</main>
 </div>`,

@@ -15,7 +15,7 @@ function storePage({ biz, title, body, preview = false, desc = '', embed = false
   return page({
     title, desc, css: ['store'], js: ['store', ...(preview ? ['preview'] : [])],
     head: `<style id="theme">${themeCss(biz)}</style>`,
-    icon: biz.logo_id ? `/p/${biz.logo_id}` : '', image: biz.cover_id ? `/p/${biz.cover_id}` : '/static/brand/og.png', theme: palette(biz).bg,
+    icon: biz.logo_id ? `/p/${biz.logo_id}` : '', image: biz.cover_id ? `/p/${biz.cover_id}` : '/static/brand/og.png?v=2', theme: palette(biz).bg,
     bodyClass: `store hero-${biz.hero}`,
     body,
   });

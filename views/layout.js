@@ -9,12 +9,12 @@ const abs = (p) => (process.env.PUBLIC_URL || '').replace(/\/$/, '') + p;
 function icons(icon) {
   if (icon) return `<link rel="icon" href="${esc(icon)}"><link rel="apple-touch-icon" href="${esc(icon)}">`;
   return `<link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
-<link rel="manifest" href="/static/brand/site.webmanifest">`;
+<link rel="icon" href="/static/brand/favicon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png?v=2">
+<link rel="manifest" href="/static/brand/site.webmanifest?v=2">`;
 }
 
-export function page({ title, body, css = [], js = [], head = '', desc = '', bodyClass = '', icon = '', image = '/static/brand/og.png', theme = '#0f1b33' }) {
+export function page({ title, body, css = [], js = [], head = '', desc = '', bodyClass = '', icon = '', image = '/static/brand/og.png?v=2', theme = '#0f1b33' }) {
   return `<!doctype html>
 <html lang="en">
 <head>

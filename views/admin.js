@@ -46,7 +46,7 @@ export function shell({ owner, biz, active, title, body, msg, err, actions = '',
     bodyClass: 'admin',
     body: `<div class="frame">
 <aside class="side" id="side">
-  <a class="logo" href="/admin" aria-label="Shop68"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="114" height="30"></a>
+  <a class="logo" href="/admin" aria-label="Shop68"><img src="/static/brand/shop68-horizontal-reversed.svg?v=2" alt="Shop68" width="114" height="30"></a>
   <div class="biz"><b>${esc(biz.name)}</b><span>${esc(owner.name)}</span></div>
   <nav>${nav.map(([ic, href, label]) => `<a href="${href}" class="${active === href ? 'on' : ''}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>
   <form method="post" action="/logout" class="out"><button class="logout">${icon('out', 'ic sm')} Log out</button></form>

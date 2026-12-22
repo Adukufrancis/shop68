@@ -15,7 +15,7 @@ function contact() {
 }
 const foot = () => `<footer class="foot"><div class="w">
   <div class="ft-top">
-    <div class="ft-brand"><a href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="129" height="34"></a>
+    <div class="ft-brand"><a href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg?v=2" alt="Shop68" width="129" height="34"></a>
       <p>One link for your business: sell products, take food orders and bookings, and get paid by Paystack, transfer or on delivery.</p></div>
     <nav aria-label="Platform"><b>Platform</b><a href="/#features">Features</a><a href="/themes">Themes</a><a href="/#pricing">Pricing</a><a href="/#demos">Demo stores</a></nav>
     <nav aria-label="Business types"><b>Business types</b><a href="/#kind-products">Products</a><a href="/#kind-food">Food</a><a href="/#kind-bookings">Bookings</a></nav>
@@ -25,7 +25,7 @@ const foot = () => `<footer class="foot"><div class="w">
   <div class="ft-end"><span>© ${new Date().getFullYear()} ${esc(legalName())}</span><span>Made for businesses in Nigeria</span></div>
 </div></footer>`;
 
-const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="Shop68" width="129" height="34"></a><nav>${owner
+const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg?v=2" alt="Shop68" width="129" height="34"></a><nav>${owner
   ? '<a class="btn accent sm" href="/admin">Your store</a>'
   : '<a class="hide-s" href="/#demos">Demos</a><a class="hide-s" href="/themes">Themes</a><a class="hide-s" href="/#pricing">Pricing</a><a class="hide-xs" href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a><details class="mnav"><summary aria-label="More pages">Menu</summary><div><a href="/#demos">Demo stores</a><a href="/themes">Themes</a><a href="/#pricing">Pricing</a><a href="/#faq">Questions</a><a class="mn-login" href="/login">Log in</a></div></details>'}</nav></div></header>`;
 
@@ -488,7 +488,7 @@ function auth({ title, side = 'login', body }) {
     title: `${title} · Shop68`, css: ['site'], bodyClass: 'auth-pg',
     body: `<div class="auth">
   <aside class="auth-side" aria-hidden="true">
-    <a class="brand" href="/"><img src="/static/brand/shop68-horizontal-reversed.svg" alt="" width="129" height="34"></a>
+    <a class="brand" href="/"><img src="/static/brand/shop68-horizontal-reversed.svg?v=2" alt="" width="129" height="34"></a>
     <div class="as-copy"><h2>${sides.h}</h2><p>${sides.p}</p></div>
     <div class="as-feed">
       <div class="as-note n1"><span class="as-ic ok">₦</span><div><b>New order · ₦41,500</b><small>Paid with Paystack · Adire House</small></div></div>
@@ -499,7 +499,7 @@ function auth({ title, side = 'login', body }) {
     <ul class="as-points"><li>Paystack, transfer or pay on delivery</li><li>Delivery fees by area</li><li>Runs on your phone</li></ul>
   </aside>
   <main class="auth-main">
-    <a class="brand auth-mobile-brand" href="/"><img src="/static/brand/shop68-horizontal.svg" alt="Shop68" width="129" height="34"></a>
+    <a class="brand auth-mobile-brand" href="/"><img src="/static/brand/shop68-horizontal.svg?v=2" alt="Shop68" width="129" height="34"></a>
     <div class="auth-card">${body}</div>
     <p class="auth-foot"><a href="/">Home</a><a href="/#pricing">Pricing</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>
   </main>
