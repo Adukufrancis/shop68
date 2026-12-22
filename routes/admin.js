@@ -33,6 +33,10 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
     const w = A.modeWords(b.mode), todo = [];
     if (newOnes.n) todo.push({ href: '/admin/sales', text: `${newOnes.n} new ${newOnes.n === 1 ? w.sale : w.sales.toLowerCase()} to confirm` });
     if (claimed.n) todo.push({ href: '/admin/sales?f=action', text: `${claimed.n} customer${claimed.n === 1 ? ' says they have' : 's say they have'} sent a transfer. Check your bank app.` });
+    if (b.mode === 'bookings') {
+      const td = await db.one("SELECT COUNT(*)::int AS n FROM bookings WHERE business_id = $1 AND status IN ('new','confirmed') AND starts_at >= $2 AND starts_at < $3", [b.id, L.at(today, 0), L.at(L.addDays(today, 1), 0)]);
+      if (td.n) todo.push({ href: '/admin/sales', text: `${td.n} booking${td.n === 1 ? '' : 's'} today` });
+    }
     const waiting = await db.one('SELECT COUNT(*)::int AS n FROM wa_chats WHERE business_id = $1 AND needs_owner', [b.id]);
     if (waiting.n) todo.push({ href: '/admin/assistant', text: `${waiting.n} WhatsApp chat${waiting.n === 1 ? ' needs' : 's need'} you. The assistant handed over.` });
     const sold = items.filter((i) => i.stock === 0).length;
@@ -45,10 +49,19 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
       { label: 'Choose how customers pay', href: '/admin/payments', done: b.pay_transfer || b.pay_online },
       { label: 'Write a few lines about your business', href: '/admin/settings', done: Boolean(b.about) },
     ];
+    // What's next: upcoming bookings for a week, food orders for the next three days, products confirmed but not delivered.
+    const next = b.mode === 'bookings'
+      ? await db.q("SELECT * FROM bookings WHERE business_id = $1 AND status IN ('new','confirmed') AND starts_at >= now() AND starts_at < now() + interval '7 days' ORDER BY starts_at LIMIT 6", [b.id])
+      : b.mode === 'food'
+        ? await db.q("SELECT *, to_char(deliver_on, 'YYYY-MM-DD') AS deliver_day FROM orders WHERE business_id = $1 AND status IN ('new','confirmed') AND deliver_on BETWEEN $2::date AND $2::date + 2 ORDER BY deliver_on, created_at LIMIT 6", [b.id, today])
+        : await db.q("SELECT * FROM orders WHERE business_id = $1 AND status = 'confirmed' ORDER BY created_at LIMIT 6", [b.id]);
+    const nextRows = next.map((r) => (b.mode === 'bookings'
+      ? { href: '/admin/sales', when: `${L.dayLabel(L.lagos(r.starts_at).date)}, ${L.clock(L.lagos(r.starts_at).minutes)}`, name: r.customer_name, what: r.service_name, status: r.status }
+      : { href: `/admin/sales/${r.id}`, when: r.deliver_day ? L.dayLabel(r.deliver_day) : `#${r.code}`, name: r.customer_name, what: `${r.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}${r.area_name ? ` · ${r.area_name}` : ' · pick-up'}`, status: r.status }));
     const recentRows = recent.map((r) => (b.mode === 'bookings'
       ? { href: '/admin/sales', name: r.customer_name, what: `${r.service_name}, ${L.dayLabel(L.lagos(r.starts_at).date)} ${L.clock(L.lagos(r.starts_at).minutes)}`, kobo: r.price_kobo, status: r.status }
       : { href: `/admin/sales/${r.id}`, name: r.customer_name, what: r.items.map((i) => `${i.qty} × ${i.name}`).join(', '), kobo: r.total_kobo, status: r.status }));
-    res.send(A.home(ctx(req, { stats: { sales: tot.sales, count: tot.count, paid: tot.paid, customers: cust.n }, days, todo, recent: recentRows, steps })));
+    res.send(A.home(ctx(req, { stats: { sales: tot.sales, count: tot.count, paid: tot.paid, customers: cust.n }, days, todo, recent: recentRows, next: nextRows, steps })));
   }));
 
   // ---------------------------------------------------------------- orders and bookings

@@ -159,11 +159,23 @@ input[type=radio] { width: auto; display: inline; margin: 0; accent-color: var(-
 .days a b { font-size: 1.3rem; } .days a small { color: inherit; opacity: .75; }
 .days a.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .days a.shut { opacity: .4; text-decoration: line-through; }
-.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 22px; }
-.slots input { position: absolute; opacity: 0; }
-.slots span { display: block; text-align: center; padding: 11px 0; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Booking times: grouped by part of the day, each with when it ends, so the length of the service is plain. */
+.slot-group { border: 0; padding: 0; margin: 0 0 18px; min-width: 0; }
+.slot-group legend { display: flex; align-items: baseline; gap: 8px; padding: 0; margin-bottom: 8px; font-weight: 700; font-size: .95rem; }
+.slot-group legend span { font-weight: 500; font-size: .82rem; color: var(--muted); }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.slots label { position: relative; display: block; }
+.slots input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.slots span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; min-height: 52px; justify-content: center; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; font-variant-numeric: tabular-nums; transition: border-color .15s, background .15s; }
+.slots span b { font-weight: 700; font-size: 1rem; }
+.slots span small { font-size: .74rem; color: var(--muted); }
+.slots label:hover span { border-color: var(--accent); }
 .slots input:checked + span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.slots input:checked + span small { color: inherit; opacity: .8; }
 .slots input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bk-pick { margin: 4px 0 20px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--accent); }
+@media (max-width: 560px) { .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .slots span { padding: 9px 2px; min-height: 50px; } .slots span b { font-size: .92rem; } .slots span small { font-size: .68rem; } }
+@media (prefers-reduced-motion: reduce) { .slots span { transition: none; } }
 .bk-form .fields { margin-bottom: 18px; }
 .dep { padding: 14px 16px; border-radius: 14px; background: var(--soft); }
 

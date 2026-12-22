@@ -130,7 +130,7 @@ test('new orders email the owner; online ones only once paid; alerts can be turn
   await browser().get(`/kemikitchen/paid?reference=${ref}`);
   await browser().get(`/kemikitchen/paid?reference=${ref}`);
   await wait();
-  assert.equal(mails.length, before + 2); assert.match(mails.at(-1).lines.join(' '), /Paid with Paystack/);
+  assert.equal(mails.length, before + 2); assert.match(JSON.stringify(mails.at(-1).rows), /Paid with Paystack/);
   // Delivery: each area has its own fee, and big orders can deliver free.
   await o.post('/admin/areas', { name: 'Wuse 2', fee: '1500' });
   await o.post('/admin/areas', { name: 'Gwarinpa', fee: '3000' });
@@ -676,4 +676,40 @@ test('food delivery days: after the cut-off, and only days the kitchen is open',
     assert.equal(r.status, 400); assert.match(r.text, /Choose a delivery day/);
     assert.doesNotMatch((await browser().get('/demokitchen/checkout')).text, /value="2026-12-27"/, 'Sunday is not offered');
   } finally { await db.q("UPDATE businesses SET hours = $2 WHERE slug = $1", ['demokitchen', JSON.stringify([{ open: '12:00', close: '18:00' }, ...Array(5).fill({ open: '08:00', close: '20:00' }), { open: '09:00', close: '18:00' }])]); }
+});
+
+test('customers who leave an email get a confirmation with the code, amount and next steps', async () => {
+  const o = await signup('08032220990', 'custmailshop', { email: 'owner990@example.com' });
+  let r = await o.post('/admin/catalog/new', { name: 'Ankara bag', price: '8000', available: 'on' });
+  const id = Number(r.location.match(/\/(\d+)\?/)[1]);
+  const before = mails.length;
+  r = await browser().post('/custmailshop/checkout', { cart: JSON.stringify([{ id, qty: 1 }]), name: 'Ngozi Eze', phone: '08050000990', email: 'ngozi@example.com', pay: 'delivery' });
+  assert.equal(r.status, 303);
+  await wait();
+  const sent = mails.slice(before);
+  assert.equal(sent.length, 2, 'owner and customer');
+  const c = sent.find((m) => m.to === 'ngozi@example.com');
+  assert.ok(c, 'customer email sent');
+  const code = r.location.match(/\/o\/([A-Z0-9]{6})/)[1];
+  assert.match(c.subject, new RegExp(`Order ${code} at`));
+  assert.match(JSON.stringify(c.rows), /N8,000/);
+  assert.match(c.link.href, new RegExp(`/custmailshop/o/${code}$`));
+  assert.equal(c.replyTo, 'owner990@example.com');
+  // No email given: only the owner hears.
+  const b2 = mails.length;
+  await browser().post('/custmailshop/checkout', { cart: JSON.stringify([{ id, qty: 1 }]), name: 'Ike', phone: '08050000991', pay: 'delivery' });
+  await wait();
+  assert.equal(mails.length, b2 + 1);
+});
+
+test('health check answers with the database', async () => {
+  const r = await browser().get('/healthz');
+  assert.equal(r.status, 200); assert.match(r.text, /"ok":true/);
+});
+
+test('help page names who handles refunds and how Paystack fees work, without invented details', async () => {
+  const t = (await browser().get('/help')).text;
+  assert.match(t, /Help and contact/); assert.match(t, /Refunds for orders and bookings are decided and paid by the store/);
+  assert.match(t, /charges the store owner its own fee/);
+  assert.doesNotMatch(t, /RC ?\d{5,}|Plot \d+|\+234 ?\d{3}/);
 });

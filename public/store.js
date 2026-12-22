@@ -198,3 +198,12 @@ document.querySelectorAll('[data-checkout-form], [data-once-form]').forEach((f) 
   };
   paint(); setInterval(paint, 60000); addEventListener('pageshow', paint);
 })();
+
+// Booking: show what's being booked as soon as a time is picked.
+(() => {
+  const pick = document.querySelector('[data-pick]');
+  if (!pick) return;
+  const show = () => { const t = document.querySelector('[data-slot]:checked'); pick.hidden = !t; if (t) pick.querySelector('[data-pick-time]').textContent = t.dataset.slot; };
+  document.querySelectorAll('[data-slot]').forEach((r) => r.addEventListener('change', show));
+  show();
+})();

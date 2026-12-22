@@ -53,9 +53,9 @@ The tests wipe that test database each run, so never point them at the real one.
 |---|---|
 | `HQ_PHONES` | Phone numbers that can open `/hq`, the Shop68 team page (all stores, pause a store, give Pro, password reset links). Comma-separated. |
 | `HQ_EMAILS` | The team's emails, comma-separated. Set this: phone numbers aren't proven at sign-up, so with it `/hq` also needs one of these emails, confirmed. |
-| `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` | Shown on the footer, Terms, Privacy and "forgot password" pages. |
+| `SUPPORT_WHATSAPP`, `SUPPORT_EMAIL` | Shown on `/help`, the footer, Terms, Privacy and "forgot password" pages. Set at least one before launch, or nobody can reach you. |
 | `LEGAL_NAME` | Your registered business name, used on the Terms page. |
-| `RESEND_API_KEY`, `MAIL_FROM` | Email through resend.com: new-order alerts and password codes. `MAIL_FROM` like `Shop68 <hello@shop68.ng>` once your domain is verified in Resend. Without a key, emails only go to the server log. |
+| `RESEND_API_KEY`, `MAIL_FROM` | Email through resend.com: owner alerts for new orders and bookings, customer confirmations (when the customer gives an email), password codes and email confirmation. `MAIL_FROM` like `Shop68 <hello@shop68.ng>` once your domain is verified in Resend. Without a key, emails only go to the server log. |
 | `PAYSTACK_SECRET_KEY` | **Your own** Paystack secret key, for owners paying you for Pro. Set the webhook in your Paystack dashboard to `https://<your domain>/hooks/paystack-shop68`. |
 | `PRO_PRICE_NAIRA`, `BUSINESS_PRICE_NAIRA` | Monthly prices (defaults 5000 and 15000). A year costs ten months. |
 | `DEMO_STORES` | Set to `off` to stop making the three example stores (/demofashion, /demokitchen, /demosalon). |
@@ -69,6 +69,35 @@ ends, those features switch off and nothing is deleted.
 
 **Terms and Privacy** (`/terms`, `/privacy`) are a plain-language starting point written for Nigeria (NDPA 2023). Have a
 Nigerian lawyer review them before launch.
+
+## Before launch
+
+Health check: `GET /healthz` answers 200 only when the database answers. `render.yaml` points Render at it; point a free
+uptime monitor (for example UptimeRobot) at it too, so you hear when the site is down.
+
+**Launch blockers (as of 22 Dec 2026)**
+1. **Render free plan sleeps** after 15 minutes without visits; the first visit then takes up to a minute. Customers will leave. Move the web service to a paid instance before real merchants.
+2. **Email sender:** verify your domain in Resend (Domains → add the SPF/DKIM DNS records it shows), then set `MAIL_FROM` on that domain. Until then Resend's test sender only delivers to your own Resend account email, so customers and merchants get nothing.
+3. **Support contact:** set `SUPPORT_EMAIL` and/or `SUPPORT_WHATSAPP`.
+4. **Paystack:** one full test-mode payment (order, booking deposit, plan) on the live site, then the same with live keys and a small real amount you refund yourself.
+5. **Demo store photos** are drawn/generated stand-ins. Replace them with real, licensed photos before promoting the demos.
+6. **Lawyer review** of `/terms`, `/privacy` and `/help`.
+
+**Data and photos.** Everything, including uploaded photos (table `photos`), is in the Neon Postgres database, not on
+Render's disk, so redeploys and restarts lose nothing. Photos are shrunk in the browser and capped at 2 MB each. Neon's
+free plan has a small storage limit and a short restore window: upgrade Neon before you have many stores, and know how to
+restore (Neon → Branches → Restore to a point in time). Take a manual backup before risky changes:
+`pg_dump "$DATABASE_URL" -Fc -f shop68-YYYY-MM-DD.dump` (restore with `pg_restore -d "$DATABASE_URL" --clean file.dump` into a new Neon branch first).
+
+**Deploy and roll back**
+1. Run `npm test` on your computer; all must pass.
+2. Back up the database (above) if the update changes `db.js`.
+3. Upload the changed files to GitHub; Render deploys `main` by itself. Watch Render → Logs until "Shop68 on" appears, then open `/healthz` and your store.
+4. Check: homepage, one demo store, log in, dashboard.
+5. Something wrong? Render → your service → Events → pick the last good deploy → **Rollback**. Database changes in this app only ever add columns or tables, so an older version still runs on the newer database.
+
+**Monitoring:** Render → Logs shows errors (`mail failed`, `alert`, `paystack`). At start-up in production the server logs
+`[launch] X is not set` for each missing key above.
 
 ## WhatsApp assistant setup (once, for the whole platform)
 

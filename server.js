@@ -129,13 +129,19 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
     setSession(res, o.id, o.session_v);
     res.redirect('/admin');
   }));
+  // For Render's health check and any uptime monitor: 200 only when the database answers.
+  app.get('/healthz', h(async (req, res) => {
+    try { await db.one('SELECT 1 AS ok'); res.set('Cache-Control', 'no-store').json({ ok: true }); }
+    catch { res.status(503).json({ ok: false }); }
+  }));
+  app.get('/help', (req, res) => res.send(Site.help()));
   app.get('/terms', (req, res) => res.send(Site.terms()));
   app.get('/privacy', (req, res) => res.send(Site.privacy()));
   app.get('/pricing', (req, res) => res.redirect(301, '/#pricing'));
   app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /hq\nDisallow: /hooks/\nSitemap: ${host(req)}/sitemap.xml\n`));
   app.get('/sitemap.xml', h(async (req, res) => {
     const stores = await db.q('SELECT slug FROM businesses WHERE published AND NOT suspended ORDER BY id LIMIT 45000');
-    const urls = ['/', '/signup', '/terms', '/privacy', ...stores.map((s) => `/${s.slug}`)];
+    const urls = ['/', '/signup', '/help', '/terms', '/privacy', ...stores.map((s) => `/${s.slug}`)];
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${L.esc(host(req) + u)}</loc></url>`).join('')}</urlset>`);
   }));
   app.post('/logout', (req, res) => { res.clearCookie('s68', { path: '/' }); res.redirect('/'); });
@@ -146,6 +152,9 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
     res.set({ 'Content-Type': p.mime, 'Cache-Control': 'public, max-age=31536000, immutable' }).send(p.data);
   }));
 
+  if (process.env.NODE_ENV === 'production') {
+    for (const k of ['PUBLIC_URL', 'RESEND_API_KEY', 'MAIL_FROM', 'SUPPORT_EMAIL', 'LEGAL_NAME']) if (!process.env[k]) console.warn(`[launch] ${k} is not set. See README, "Before launch".`);
+  }
   const alerts = makeAlerts({ db, send });
   const sales = salesRules(db, { onNew: alerts }), pay = paystack(fetchImpl);
   const { makeLink, sendVerify } = mountAccount(app, { db, h, secret, now, host, send, setSession });
