@@ -1,3 +1,5 @@
+import { SHOP, P, O, CUSTOMERS, DASH, HERO_CART, nf as nfx } from './examples.js';
+import { openNow } from './store.js';
 import { esc, naira } from '../lib.js';
 import { page, flash } from './layout.js';
 import { FREE_FEATURES, PRO_FEATURES, BUSINESS_FEATURES, monthlyKobo, priceFor } from '../plans.js';
@@ -29,29 +31,28 @@ const top = (owner) => `<header class="top"><div class="w top-in"><a class="bran
 
 // Small working-looking store screens for the home page. Labelled as examples.
 // Hero: a still of a real-looking Shop68 storefront. Product shots are fabric close-ups (public/hero).
-const PREVIEW = [
-  ['olokun-indigo', 'Olókun indigo circles', '2 yards', 12500, 15000, ''],
-  ['eleko-dots', 'Eleko polka dot', '2 yards', 9000, 0, ''],
-  ['sunburst-kampala', 'Sunburst kampala', '3 yards', 13500, 0, ''],
-  ['akara-check', 'Àkàrà check', '2 yards', 10000, 0, 'Only 3 left'],
-  ['wine-shibori', 'Wine shibori', '2 yards', 11000, 0, ''],
-  ['lagoon-stripe', 'Lagoon stripe', '2 yards', 9500, 0, ''],
-];
-const nf = (n) => `₦${n.toLocaleString('en-NG')}`;
+// The hero shows the Adire House demo store as it is: its products, prices, stock and opening hours.
+const PREVIEW = ['indigo-two-piece', 'mini-crossbody-bag', 'tie-dye-tote', 'kampala-shirt', 'eleko-wrap-skirt', 'sunset-buba-set'];
+const nf = nfx;
 const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
-const storePreview = () => `<figure class="sp" aria-label="Example of a Shop68 store: Kemi's Adire, a fabric shop">
-  <div class="sp-chrome" aria-hidden="true"><span></span><span></span><span></span><p>shop68.ng/kemisadire</p></div>
+const inCart = (k) => HERO_CART.lines.find((l) => l.key === k)?.qty || 0;
+const storePreview = () => {
+  const open = openNow({ hours: SHOP.hours }, new Date());
+  return `<figure class="sp" aria-label="Preview of ${SHOP.name}, one of the Shop68 demo stores">
+  <div class="sp-chrome" aria-hidden="true"><span></span><span></span><span></span><p>${SHOP.link}</p></div>
   <div class="sp-store" aria-hidden="true">
-    <header class="sp-head"><b class="sp-logo">K</b><strong>Kemi's Adire</strong><nav><span>Shop</span><span>Delivery</span><span>About</span></nav><span class="sp-cart">${ic('M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2')}<i>2</i></span></header>
-    <div class="sp-intro"><div><b class="sp-h">Hand-dyed adire from Abeokuta</b><p>Sold by the yard · Delivery across Lagos and Abuja</p></div><span class="sp-open">Open now</span></div>
-    <div class="sp-tabs"><span class="on">All</span><span>Indigo</span><span>Kampala</span><span>Eleko</span></div>
-    <ul class="sp-grid">${PREVIEW.map(([img, name, size, price, was, note], k) => `<li>
-      <span class="sp-pic"><img src="/static/hero/${img}.jpg" alt="" width="480" height="600" ${k < 3 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">${was ? `<em class="sp-badge">−${Math.round((1 - price / was) * 100)}%</em>` : note ? `<em class="sp-badge light">${note}</em>` : ''}</span>
-      <span class="sp-name">${name}</span><span class="sp-size">${size}</span>
-      <span class="sp-row"><span class="sp-price">${nf(price)}${was ? ` <s>${nf(was)}</s>` : ''}</span>${k === 0 || k === 5 ? '<span class="sp-step"><i>−</i>1<i>+</i></span>' : '<span class="sp-add">Add</span>'}</span></li>`).join('')}</ul>
-    <div class="sp-bar"><span>2 items in cart</span><b>${nf(22000)}</b><span class="sp-checkout">Checkout</span></div>
+    <header class="sp-head"><b class="sp-logo" data-l="${SHOP.name[0]}"></b><strong>${SHOP.name}</strong><nav><span>Shop</span><span>Delivery</span><span>About</span></nav><span class="sp-cart">${ic('M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2')}<i>${HERO_CART.count}</i></span></header>
+    <div class="sp-intro"><div><b class="sp-h">Wear the indigo.</b><p>Hand-dyed adire from Abeokuta · Delivered across Abuja</p></div><span class="sp-open ${open.open ? 'open' : ''}" data-hours-status="full">${open.text}</span></div>
+    <div class="sp-tabs"><span class="on">All</span><span>Sets</span><span>Shirts</span><span>Bags</span></div>
+    <ul class="sp-grid">${PREVIEW.map((key, k) => { const p = P[key], q = inCart(key); return `<li>
+      <span class="sp-pic"><img src="${p.pic}" alt="" width="480" height="600" ${k < 3 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">${p.off ? `<em class="sp-badge">−${p.off}%</em>` : p.stock ? `<em class="sp-badge light">Only ${p.stock} left</em>` : ''}</span>
+      <span class="sp-name">${p.name}</span><span class="sp-size">${p.category}${p.off && p.stock ? ` · Only ${p.stock} left` : ''}</span>
+      <span class="sp-row"><span class="sp-price">${nf(p.price)}${p.was ? ` <s>${nf(p.was)}</s>` : ''}</span>${q ? `<span class="sp-step"><i>−</i>${q}<i>+</i></span>` : '<span class="sp-add">Add</span>'}</span></li>`; }).join('')}</ul>
+    <div class="sp-bar"><span>${HERO_CART.count} items in cart</span><b>${nf(HERO_CART.sub)}</b><span class="sp-checkout">Checkout</span></div>
   </div>
+  <script type="application/json" id="store-hours">${JSON.stringify(SHOP.hours)}</script>
 </figure>`;
+};
 
 export function home(owner, deleted = false) {
   return page({
@@ -71,7 +72,7 @@ export function home(owner, deleted = false) {
       <li>${ic('M5 12.5l4 4 10-10')}No credit card required</li>
     </ul>
   </div>
-  <div class="hero-art">${storePreview()}<p class="hero-note">An example store. <a href="#demos">Try the real demo stores</a>.</p></div>
+  <div class="hero-art">${storePreview()}<p class="hero-note">This is ${SHOP.name}, one of our demo stores. <a href="/${SHOP.slug}">Open it and try a checkout</a>.</p></div>
 </div></section>
 
 <section class="suite" id="features" aria-labelledby="suite-h"><div class="w">
@@ -84,15 +85,15 @@ export function home(owner, deleted = false) {
     <article class="su-feat su-store">
       <div class="su-txt"><h3>Online store</h3><p>Your link, your colours, products with photos, and stock that counts down.</p></div>
       <div class="ui ui-product" aria-hidden="true">
-        <img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy" decoding="async">
+        <img src="${P['indigo-two-piece'].pic}" alt="" width="480" height="600" loading="lazy" decoding="async">
         <div class="uip-info">
-          <span class="uip-store">Kemi's Adire</span>
-          <b class="uip-name">Olókun indigo circles</b>
-          <span class="uip-price">₦12,500 <s>₦15,000</s></span>
-          <span class="uip-stock">Only 3 left</span>
+          <span class="uip-store">${SHOP.name}</span>
+          <b class="uip-name">${P['indigo-two-piece'].name}</b>
+          <span class="uip-price">${nf(P['indigo-two-piece'].price)} <s>${nf(P['indigo-two-piece'].was)}</s></span>
+          <span class="uip-stock">Only ${P['indigo-two-piece'].stock} left</span>
           <span class="uip-qty"><i>−</i>1<i>+</i></span>
           <span class="uip-add">Add to cart</span>
-          <span class="uip-link">shop68.ng/kemisadire</span>
+          <span class="uip-link">${SHOP.link}</span>
         </div>
       </div>
     </article>
@@ -103,7 +104,7 @@ export function home(owner, deleted = false) {
         <span class="uipay-opt on"><i></i><b>Card, transfer or USSD</b><em>Paystack · Pro</em></span>
         <span class="uipay-opt"><i></i><b>Bank transfer</b><em>GTBank · 0123456789</em></span>
         <span class="uipay-opt"><i></i><b>Pay on delivery</b><em>Cash or transfer</em></span>
-        <span class="uipay-ok"><b>✓</b>Order KQ5C8N marked paid</span>
+        <span class="uipay-ok"><b>✓</b>Order ${O.KQ5C8N.code} marked paid</span>
       </div>
     </article>
   </div>
@@ -113,21 +114,21 @@ export function home(owner, deleted = false) {
       <div class="su-txt"><h3>Orders and bookings</h3><p>Every order or appointment in one list, with what to do next.</p></div>
       <div class="ui ui-orders" aria-hidden="true">
         <span class="uio-todo">3 new orders to confirm</span>
-        <span class="uio-row"><b>Tunde Bakare</b><span>2 × Olókun indigo circles</span><em>₦26,500</em><i class="p-new">New</i></span>
-        <span class="uio-row"><b>Amina Yusuf</b><span>1 × Lagoon stripe</span><em>₦12,500</em><i class="p-claim">Says paid</i></span>
-        <span class="uio-row"><b>Chioma Obi</b><span>3 × Eleko polka dot</span><em>₦28,500</em><i class="p-paid">Paid</i></span>
+        <span class="uio-row"><b>${O.KQ5C7T.name}</b><span>#${O.KQ5C7T.code} · ${O.KQ5C7T.items} + ${O.KQ5C7T.area} ${nf(O.KQ5C7T.fee)}</span><em>${nf(O.KQ5C7T.total)}</em><i class="p-new">New</i></span>
+        <span class="uio-row"><b>${O.KQ5C9A.name}</b><span>#${O.KQ5C9A.code} · ${O.KQ5C9A.items} + ${O.KQ5C9A.area} ${nf(O.KQ5C9A.fee)}</span><em>${nf(O.KQ5C9A.total)}</em><i class="p-claim">Says paid</i></span>
+        <span class="uio-row"><b>${O.KQ5C6R.name}</b><span>#${O.KQ5C6R.code} · ${O.KQ5C6R.items} + ${O.KQ5C6R.area} ${nf(O.KQ5C6R.fee)}</span><em>${nf(O.KQ5C6R.total)}</em><i class="p-paid">Paid</i></span>
         <span class="uio-row"><b>Ifeoma N.</b><span>Knotless braids · Sat 11:30am</span><em>₦18,000</em><i class="p-ok">Confirmed</i></span>
       </div>
     </article>
     <article class="su-feat su-deliv">
       <div class="su-txt"><h3>Delivery</h3><p>Your delivery areas and fees, free delivery thresholds and food cut-off times.</p></div>
       <div class="ui ui-deliv" aria-hidden="true">
-        <span class="uid-row"><span>Wuse 2</span><b>₦1,500</b></span>
+        <span class="uid-row"><span>Wuse 2</span><b>${nf(1500)}</b></span>
         <span class="uid-row"><span>Garki</span><b>₦1,500</b></span>
         <span class="uid-row"><span>Gwarinpa</span><b>₦3,000</b></span>
         <span class="uid-row"><span>Lugbe</span><b>₦3,000</b></span>
         <span class="uid-note">Free delivery from ₦50,000</span>
-        <span class="uid-note">Order by 6:00pm for tomorrow</span>
+        <span class="uid-note">Food stores: order by 6:00pm for tomorrow</span>
       </div>
     </article>
   </div>
@@ -135,13 +136,14 @@ export function home(owner, deleted = false) {
   <div class="su-row su-c">
     <article class="su-small">
       <h3>WhatsApp assistant <em class="pro-t">Pro</em></h3><p>Answers prices, stock and delivery questions day and night.</p>
-      <div class="ui-chat" aria-hidden="true"><span class="in">How much is the indigo fabric?</span><span class="out">Olókun indigo circles is ₦12,500 for 2 yards. We have 3 left.</span></div>
+      <div class="ui-chat" aria-hidden="true"><span class="in">How much is the indigo two-piece?</span><span class="out">The ${P['indigo-two-piece'].name} is ${nf(P['indigo-two-piece'].price)} (was ${nf(P['indigo-two-piece'].was)}). We have ${P['indigo-two-piece'].stock} left, sizes 8 to 16.</span></div>
     </article>
     <article class="su-small">
       <h3>Customers and sales</h3><p>See who buys, how much they spend and how often, with email alerts for new orders.</p>
-      <div class="ui-cust" aria-hidden="true"><span><b>Chioma Obi</b><em>6 orders</em><i>₦94,000</i></span><span><b>Tunde Bakare</b><em>3 orders</em><i>₦38,000</i></span><span class="mail">✉ New order KQ5C8N: ₦41,500 from Adaeze</span></div>
+      <div class="ui-cust" aria-hidden="true">${CUSTOMERS.slice(0, 2).map((c) => `<span><b>${c.name}</b><em>${c.orders} orders</em><i>${nf(c.spent)}</i></span>`).join('')}<span class="mail">✉ New order ${O.KQ5C8N.code}: ${nf(O.KQ5C8N.total)} from Adaeze</span></div>
     </article>
   </div>
+  <p class="su-ex">Names, orders and figures in these previews are examples.</p>
 </div></section>
 
 <section class="demos" id="demos" aria-labelledby="demos-h"><div class="w">
@@ -193,22 +195,22 @@ export function home(owner, deleted = false) {
         <div class="wa-top"><span class="wa-av">AO</span><b>Adaeze O.</b><small>last seen today at 4:12 pm</small></div>
         <div class="wa-msgs">
           <span class="wa-day">Today</span>
-          <p class="in">Good afternoon. How much is the indigo fabric?<time>2:14 pm</time></p>
-          <p class="out">₦12,500 for 2 yards ma<time>2:31 pm ✓✓</time></p>
-          <p class="in">Is it still available?<time>2:33 pm</time></p>
+          <p class="in">Good afternoon. How much is the indigo two-piece?<time>2:14 pm</time></p>
+          <p class="out">${nf(P['indigo-two-piece'].price)} ma<time>2:31 pm ✓✓</time></p>
+          <p class="in">Is size 12 still available?<time>2:33 pm</time></p>
           <p class="in">Pls send the pictures again<time>2:33 pm</time></p>
-          <p class="out pic"><img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy"><img src="/static/hero/lagoon-stripe.jpg" alt="" width="480" height="600" loading="lazy"><time>2:40 pm ✓✓</time></p>
-          <p class="in">Do you deliver to Gwarinpa? How much?<time>2:52 pm</time></p>
-          <p class="out">Yes, ₦3,000<time>3:20 pm ✓✓</time></p>
-          <p class="in">Ok I'll take 2, and the kampala one. Send account number<time>3:21 pm</time></p>
-          <p class="out">GTBank 0123456789, Kemi's Adire<time>3:45 pm ✓✓</time></p>
+          <p class="out pic"><img src="${P['indigo-two-piece'].pic}" alt="" width="480" height="600" loading="lazy"><img src="${P['mini-crossbody-bag'].pic}" alt="" width="480" height="600" loading="lazy"><time>2:40 pm ✓✓</time></p>
+          <p class="in">Do you deliver to ${O.KQ5C8N.area}? How much?<time>2:52 pm</time></p>
+          <p class="out">Yes, ${nf(O.KQ5C8N.fee)}<time>3:20 pm ✓✓</time></p>
+          <p class="in">Ok I'll take it, and the small yellow bag. Send account number<time>3:21 pm</time></p>
+          <p class="out">GTBank 0123456789, ${SHOP.name}<time>3:45 pm ✓✓</time></p>
           <p class="in">I've paid. Pls check<time>3:58 pm</time></p>
           <p class="in">Hello?<time>4:40 pm</time></p>
         </div>
       </div>
       <div class="wa-list" aria-hidden="true">
         <b class="wa-lh">Chats</b>
-        <span><i>CN</i><b>Chinedu</b><em>Is the indigo one still available?</em><u>3</u></span>
+        <span><i>CN</i><b>Chinedu</b><em>Is the tie-dye tote still available?</em><u>3</u></span>
         <span><i>TA</i><b>Tola A.</b><em>How much is delivery to Lugbe?</em><u>2</u></span>
         <span><i>+2</i><b>+234 81 ••• 2290</b><em>Send account number</em><u>1</u></span>
         <span><i>BI</i><b>Bisi</b><em>I sent the money since morning</em><u>4</u></span>
@@ -219,26 +221,26 @@ export function home(owner, deleted = false) {
       <span class="ba-tag"><i></i>Selling on Shop68</span>
       <div class="so-list" aria-hidden="true">
         <b class="so-lh">Orders</b>
-        <span><b>#KQ5C8N</b><em>Adaeze O.</em><i class="p-paid">Paid</i></span>
-        <span><b>#KQ5C9A</b><em>Chinedu N.</em><i class="p-claim">Says paid</i></span>
+        <span><b>#${O.KQ5C8N.code}</b><em>${O.KQ5C8N.short}</em><i class="p-paid">Paid</i></span>
+        <span><b>#${O.KQ5C9A.code}</b><em>${O.KQ5C9A.short}</em><i class="p-claim">Says paid</i></span>
         <span><b>#KQ5CB2</b><em>Tola A.</em><i class="p-new">Unpaid</i></span>
         <span><b>#KQ5CC7</b><em>Bisi O.</em><i class="p-paid">Paid</i></span>
         <span><b>#KQ5CD4</b><em>Funke K.</em><i class="p-paid">Paid</i></span>
       </div>
       <div class="so-order" aria-label="Example Shop68 order">
-        <div class="so-top"><b>Order #KQ5C8N</b><span class="pill-s">New</span><span class="pill-p">Paid</span></div>
-        <div class="so-item"><img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy"><span><b>Olókun indigo circles</b><small>2 yards · 2 × ₦12,500</small></span><em>₦25,000</em></div>
-        <div class="so-item"><img src="/static/hero/sunburst-kampala.jpg" alt="" width="480" height="600" loading="lazy"><span><b>Sunburst kampala</b><small>3 yards · 1 × ₦13,500</small></span><em>₦13,500</em></div>
+        <div class="so-top"><b>Order #${O.KQ5C8N.code}</b><span class="pill-s">New</span><span class="pill-p">Paid</span></div>
+        ${O.KQ5C8N.lines.map((l) => `<div class="so-item"><img src="${l.pic}" alt="" width="480" height="600" loading="lazy"><span><b>${l.name}</b><small>${l.category} · ${l.qty} × ${nf(l.price)}</small></span><em>${nf(l.sum)}</em></div>`).join('')}
         <dl class="so-sum">
-          <div><dt>Delivery to Gwarinpa</dt><dd>₦3,000</dd></div>
-          <div class="tot"><dt>Total</dt><dd>₦41,500</dd></div>
+          <div><dt>Items</dt><dd>${nf(O.KQ5C8N.sub)}</dd></div>
+          <div><dt>Delivery to ${O.KQ5C8N.area}</dt><dd>${nf(O.KQ5C8N.fee)}</dd></div>
+          <div class="tot"><dt>Total</dt><dd>${nf(O.KQ5C8N.total)}</dd></div>
         </dl>
         <dl class="so-info">
-          <div><dt>Payment</dt><dd>Card · Paystack</dd></div>
-          <div><dt>Deliver on</dt><dd>Tuesday</dd></div>
-          <div><dt>Customer</dt><dd>Adaeze Okafor</dd></div>
-          <div><dt>Phone</dt><dd>0803 ••• 4412</dd></div>
-          <div><dt>Address</dt><dd>14 Kafe Close, Gwarinpa</dd></div>
+          <div><dt>Payment</dt><dd>${O.KQ5C8N.pay}</dd></div>
+          <div><dt>Deliver on</dt><dd>${O.KQ5C8N.day}</dd></div>
+          <div><dt>Customer</dt><dd>${O.KQ5C8N.name}</dd></div>
+          <div><dt>Phone</dt><dd>${O.KQ5C8N.phone}</dd></div>
+          <div><dt>Address</dt><dd>${O.KQ5C8N.address}</dd></div>
         </dl>
         <div class="so-acts"><span class="b1">Confirm</span><span class="b2">WhatsApp customer</span></div>
       </div>
@@ -266,18 +268,10 @@ export function home(owner, deleted = false) {
       <a class="kd-go" href="/demofashion">See Adire House</a>
     </div>
     <div class="kd-art kp" aria-hidden="true">
-      <div class="kp-item">
-        <span class="kp-pic"><img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy"><i>Sale</i></span>
-        <b>Indigo two-piece</b><span class="kp-price">₦32,000 <s>₦40,000</s></span><span class="kp-stock">Only 3 left</span><span class="kp-add">Add to cart</span>
-      </div>
-      <div class="kp-item">
-        <span class="kp-pic"><img src="/static/hero/sunburst-kampala.jpg" alt="" width="480" height="600" loading="lazy"></span>
-        <b>Kampala shirt</b><span class="kp-price">₦14,000</span><span class="kp-stock ok">In stock</span><span class="kp-add">Add to cart</span>
-      </div>
-      <div class="kp-item">
-        <span class="kp-pic"><img src="/static/hero/lagoon-stripe.jpg" alt="" width="480" height="600" loading="lazy"><i>Sale</i></span>
-        <b>Tie-dye tote</b><span class="kp-price">₦9,500 <s>₦12,000</s></span><span class="kp-stock ok">In stock</span><span class="kp-add">Add to cart</span>
-      </div>
+      ${['indigo-two-piece', 'kampala-shirt', 'tie-dye-tote'].map((k, i) => { const p = P[k]; return `<div class="kp-item">
+        <span class="kp-pic"><img src="${p.pic}" alt="" width="480" height="600" loading="lazy">${p.off ? '<i>Sale</i>' : ''}</span>
+        <b>${p.name}</b><span class="kp-price">${nf(p.price)}${p.was ? ` <s>${nf(p.was)}</s>` : ''}</span><span class="kp-stock ${p.stock ? '' : 'ok'}">${p.stock ? `Only ${p.stock} left` : 'In stock'}</span><span class="kp-add">Add to cart</span>
+      </div>`; }).join('')}
     </div>
   </article>
 
@@ -332,14 +326,14 @@ export function home(owner, deleted = false) {
       <h3>Know when you've really been paid</h3>
       <p>When a customer pays with Paystack, Shop68 checks the payment with Paystack and marks the order paid. No screenshot to trust. Bank transfers and pay on delivery stay with you to confirm.</p>
       <div class="ng-ui np" aria-hidden="true">
-        <div class="np-top"><span><small>Order</small><b>#KQ5C8N</b></span><span class="np-amt">₦41,500</span></div>
+        <div class="np-top"><span><small>Order</small><b>#${O.KQ5C8N.code}</b></span><span class="np-amt">${nf(O.KQ5C8N.total)}</span></div>
         <div class="np-meta"><span><small>Method</small>Card · Paystack</span><span><small>Status</small><i class="ok">Paid</i></span><span><small>Customer</small>Adaeze O.</span></div>
         <ol class="np-steps">
           <li><b>Customer paid on Paystack</b><time>3:58 pm</time></li>
           <li><b>Payment checked with Paystack</b><time>3:58 pm</time></li>
           <li><b>Order marked paid</b><time>3:58 pm</time></li>
         </ol>
-        <div class="np-other"><span><b>#KQ5C9A</b> · Bank transfer · ₦12,500</span><i class="claim">Says paid</i><em>Check your bank app, then mark it paid.</em></div>
+        <div class="np-other"><span><b>#${O.KQ5C9A.code}</b> · ${O.KQ5C9A.pay} · ${nf(O.KQ5C9A.total)}</span><i class="claim">Says paid</i><em>Check your bank app, then mark it paid.</em></div>
       </div>
       <p class="ng-fine">Paystack card, transfer and USSD come with Pro. Bank transfer and pay on delivery work on every plan.</p>
     </article>
@@ -348,8 +342,8 @@ export function home(owner, deleted = false) {
       <h3>Your store, shared in WhatsApp</h3>
       <p>Post your link in chats and on your status. Customers can ask about a product, or send you their order details in one tap after they order.</p>
       <div class="ng-ui nw" aria-hidden="true">
-        <p class="out">Good morning! New indigo fabric just came in. Order here: <u>shop68.ng/kemisadire</u><time>9:12 am</time></p>
-        <p class="in">Hello Kemi's Adire, I ordered on Shop68: 2 × Olókun indigo circles, 1 × Sunburst kampala. Total ₦41,500. Order code KQ5C8N. My name is Adaeze.<time>3:59 pm</time></p>
+        <p class="out">Good morning! The new indigo sets are in. Order here: <u>${SHOP.link}</u><time>9:12 am</time></p>
+        <p class="in">Hello ${SHOP.name}, I ordered on Shop68: ${O.KQ5C8N.items}. Total ${nf(O.KQ5C8N.total)}. Order code ${O.KQ5C8N.code}. My name is Adaeze.<time>3:59 pm</time></p>
         <p class="out">Thank you Adaeze! Delivering on Tuesday.<time>4:05 pm</time></p>
       </div>
     </article>
@@ -370,10 +364,10 @@ export function home(owner, deleted = false) {
       <h3>A dashboard that tells you what to do next</h3>
       <p>Sales for the last 30 days, what needs your attention, and every customer with what they've spent.</p>
       <div class="ng-ui nd" aria-hidden="true">
-        <div class="nd-stats"><span><small>Sales, last 30 days</small><b>₦510,500</b></span><span><small>Orders</small><b>38</b></span><span><small>Average order</small><b>₦13,400</b></span><span><small>Customers</small><b>27</b></span></div>
+        <div class="nd-stats"><span><small>Sales, last 30 days</small><b>${nf(DASH.sales)}</b></span><span><small>Orders</small><b>${DASH.orders}</b></span><span><small>Average order</small><b>${nf(DASH.average)}</b></span><span><small>Customers</small><b>${DASH.customers}</b></span></div>
         <div class="nd-cols">
           <div><b class="nd-h">Needs your attention</b><span class="nd-todo">3 new orders to confirm</span><span class="nd-todo">1 customer says they have sent a transfer. Check your bank app.</span></div>
-          <div><b class="nd-h">Customers</b><span class="nd-c"><em>Chioma Obi</em><i>6 orders · ₦94,000</i></span><span class="nd-c"><em>Tunde Bakare</em><i>3 orders · ₦38,000</i></span><span class="nd-c"><em>Adaeze O.</em><i>2 orders · ₦54,000</i></span></div>
+          <div><b class="nd-h">Customers</b>${CUSTOMERS.map((c) => `<span class="nd-c"><em>${c.short || c.name}</em><i>${c.orders} orders · ${nf(c.spent)}</i></span>`).join('')}</div>
         </div>
       </div>
     </article>
@@ -414,9 +408,9 @@ export function home(owner, deleted = false) {
       <h3>Add what you sell</h3>
       <p>Add products, menu items or services with photos and prices, and choose how customers pay.</p>
       <div class="hw-ui" aria-hidden="true">
-        <div class="hw-prod"><img src="/static/hero/olokun-indigo.jpg" alt="" width="480" height="600" loading="lazy"><span><b>Indigo two-piece</b><small>Sets</small></span></div>
-        <span class="hw-row"><span class="hw-f"><small>Price</small><em>₦32,000</em></span><span class="hw-f"><small>Was price</small><em>₦40,000</em></span></span>
-        <span class="hw-f"><small>Stock</small><em>3</em></span>
+        <div class="hw-prod"><img src="${P['indigo-two-piece'].pic}" alt="" width="480" height="600" loading="lazy"><span><b>Indigo two-piece</b><small>Sets</small></span></div>
+        <span class="hw-row"><span class="hw-f"><small>Price</small><em>${nf(P['indigo-two-piece'].price)}</em></span><span class="hw-f"><small>Was price</small><em>${nf(P['indigo-two-piece'].was)}</em></span></span>
+        <span class="hw-f"><small>Stock</small><em>${P['indigo-two-piece'].stock}</em></span>
         <span class="hw-pay"><i class="on">Bank transfer</i><i class="on">Cash on delivery</i></span>
       </div>
     </li>
@@ -426,7 +420,7 @@ export function home(owner, deleted = false) {
       <p>Share your link on WhatsApp, Instagram and TikTok. Orders and bookings arrive in your dashboard, with an email for each one.</p>
       <div class="hw-ui" aria-hidden="true">
         <span class="hw-link"><em>shop68.ng/adirehouse</em><i>Share</i></span>
-        <span class="hw-mail"><small>Email · just now</small><b>New order #KQ5C8N · ₦41,500</b><span>Adaeze O. · 3 items · Paid with Paystack</span></span>
+        <span class="hw-mail"><small>Email · just now</small><b>New order #${O.KQ5C8N.code} · ${nf(O.KQ5C8N.total)}</b><span>${O.KQ5C8N.short} · ${O.KQ5C8N.count} items · Paid with Paystack</span></span>
         <span class="hw-todo">3 new orders to confirm</span>
       </div>
     </li>

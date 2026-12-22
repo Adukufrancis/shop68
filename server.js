@@ -33,6 +33,8 @@ export async function createApp({ db = makeDb(), secret = process.env.SESSION_SE
   app.get('/apple-touch-icon.png', (req, res) => res.sendFile(path.join(here, 'public/brand/apple-touch-icon.png'), { maxAge: '7d' }));
   app.use((req, res, next) => {
     res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' });
+    // Pages are made fresh for each visit (opening hours, stock, prices), so browsers check back instead of showing an old copy.
+    res.set('Cache-Control', 'no-cache');
     // The store editor shows the store in a frame on our own pages only.
     res.set('Content-Security-Policy', "frame-ancestors 'self'");
     // Forms only from our own pages (the sign-in cookie is SameSite=Lax as well). Paystack's webhook has no Origin.

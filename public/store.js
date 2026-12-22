@@ -17,9 +17,13 @@ if (gridEl) {
     // Cards glide to their new places where the browser supports it.
     if (animate && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       lis.forEach((li) => { li.style.viewTransitionName = `card-${li.dataset.id}`; });
-      document.startViewTransition(go).finished.finally(() => lis.forEach((li) => { li.style.viewTransitionName = ''; }));
+      const vt = document.startViewTransition(go);
+      vt.ready.catch(() => {});   // a second tap can cut the glide short; that's fine
+      vt.finished.catch(() => {}).finally(() => lis.forEach((li) => { li.style.viewTransitionName = ''; }));
     } else go();
     $('[data-none]').hidden = shown > 0;
+    // While searching or filtering, the "On sale now" row steps aside so only matching items show.
+    const deals = $('.deals'); if (deals) deals.hidden = Boolean(q || cat);
   };
   $$('.cats button').forEach((b) => b.addEventListener('click', () => {
     $$('.cats button').forEach((x) => x.setAttribute('aria-selected', x === b));
@@ -165,3 +169,32 @@ document.querySelectorAll('[data-checkout-form], [data-once-form]').forEach((f) 
   // If the page is shown again from the back button, the button works again.
   addEventListener('pageshow', () => { btn.disabled = false; if (btn.dataset.was) btn.textContent = btn.dataset.was; }, { once: true });
 }));
+
+// Opening hours: the page works out "Open now" or "Closed" from the store's hours and the time in Lagos,
+// and keeps it right while the page stays open (or comes back from the back button).
+(() => {
+  const el = document.getElementById('store-hours');
+  if (!el) return;
+  let H; try { H = JSON.parse(el.textContent); } catch { return; }
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const hm = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : null; };
+  const clock = (min) => { const h = Math.floor(min / 60), m = min % 60; return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; };
+  const status = () => {
+    const t = new Date(Date.now() + 3600000), wd = t.getUTCDay(), mins = t.getUTCHours() * 60 + t.getUTCMinutes(), h = H[wd];   // Lagos is UTC+1 all year
+    if (h && mins >= hm(h.open) && mins < hm(h.close)) return { open: true, text: `Open now · closes ${clock(hm(h.close))}` };
+    for (let i = 0; i < 7; i++) {
+      const d = (wd + i) % 7, x = H[d];
+      if (x && (i > 0 || mins < hm(x.open))) return { open: false, text: `Closed · opens ${i === 0 ? '' : i === 1 ? 'tomorrow ' : DAYS[d] + ' '}${clock(hm(x.open))}` };
+    }
+    return { open: false, text: 'Closed' };
+  };
+  const paint = () => {
+    const s = status();
+    document.querySelectorAll('[data-hours-status]').forEach((n) => {
+      const k = n.dataset.hoursStatus;
+      n.textContent = k === 'head' ? (s.open ? 'Open now' : 'Hours') : k === 'short' ? s.text.replace(/^Open now · /, '') : s.text;
+      if (k === 'full') n.classList.toggle('open', s.open);
+    });
+  };
+  paint(); setInterval(paint, 60000); addEventListener('pageshow', paint);
+})();

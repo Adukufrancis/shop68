@@ -11,9 +11,11 @@ export function mountWelcome(app, { db, h, mustOwn, host }) {
   const fail = (res, step, msg) => go(res, step, `&err=${encodeURIComponent(msg)}`);
 
   app.get('/admin/welcome', mustOwn, h(async (req, res) => {
-    const b = req.biz, step = Math.min(6, Math.max(2, parseInt(req.query.step, 10) || 2));
-    const table = b.mode === 'bookings' ? 'services' : 'items';
+    const b = req.biz, table = b.mode === 'bookings' ? 'services' : 'items';
     const first = await db.one(`SELECT * FROM ${table} WHERE business_id = $1 ORDER BY id LIMIT 1`, [b.id]);
+    // Coming back later without a step: pick up where they left off. Every step keeps what was saved.
+    const resume = first ? 5 : /'s store$/.test(b.name) ? 2 : 3;
+    const step = Math.min(6, Math.max(2, parseInt(req.query.step, 10) || resume));
     const areas = await db.q('SELECT * FROM delivery_areas WHERE business_id = $1 ORDER BY fee_kobo', [b.id]);
     if (step === 6 && !b.onboarded) await db.q('UPDATE businesses SET onboarded = true WHERE id = $1', [b.id]);
     res.send(W.step({ owner: req.owner, biz: b, host: host(req), err: req.query.err, step, first, areas }));
@@ -66,7 +68,8 @@ export function mountWelcome(app, { db, h, mustOwn, host }) {
         const names = [].concat(v.area || []), fees = [].concat(v.fee || []);
         for (let i = 0; i < Math.min(names.length, 6); i++) {
           const name = L.clip(names[i], 60), fee = L.toKobo(fees[i]);
-          if (name && fee != null) await db.q('INSERT INTO delivery_areas (business_id, name, fee_kobo) VALUES ($1, $2, $3)', [b.id, name, fee]);
+          // Going back and forward again doesn't add the same area twice: a repeated name updates its fee.
+          if (name && fee != null && !(await db.one('UPDATE delivery_areas SET fee_kobo = $3 WHERE business_id = $1 AND lower(name) = lower($2) RETURNING id', [b.id, name, fee]))) await db.q('INSERT INTO delivery_areas (business_id, name, fee_kobo) VALUES ($1, $2, $3)', [b.id, name, fee]);
         }
         const free = String(v.free_from || '').trim() ? L.toKobo(v.free_from) : null;
         await db.q('UPDATE businesses SET free_delivery_kobo = $2 WHERE id = $1', [b.id, free || null]);

@@ -321,3 +321,4 @@ input[type=radio] { width: auto; display: inline; margin: 0; accent-color: var(-
 .demo-done { text-align: center; max-width: 620px; } .demo-done .cta { justify-content: center; }
 .big-tick { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 2.6rem; font-weight: 900; animation: pop-in .5s cubic-bezier(.34, 1.56, .64, 1); }
 .lead-l { font-size: 1.12rem; color: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
+.demo-sum { margin: 22px 0 8px; text-align: left; } .demo-sum h2 { font-size: 1rem; margin: 0 0 8px; }

@@ -65,6 +65,17 @@ export function freeSlots({ hours, step, minutes, capacity, taken, nowMinutes = 
 }
 
 /** The first day an order can be delivered: tomorrow, or the day after when ordered past the cut-off. */
+/** Food delivery days a customer can pick: from the first day the cut-off allows, only days the business is open
+ * (every day if no hours are set), up to `count` days and never more than 30 days ahead. */
+export function deliveryDays(biz, now = new Date(), count = 14) {
+  const first = firstDeliveryDay(biz.order_cutoff, now), hrs = Array.isArray(biz.hours) ? biz.hours : [];
+  const anyHours = hrs.some(Boolean), out = [];
+  for (let i = 0; i <= 30 && out.length < count; i++) {
+    const d = addDays(first, i), wd = new Date(d + 'T12:00:00Z').getUTCDay();
+    if (!anyHours || hrs[wd]) out.push(d);
+  }
+  return out;
+}
 export function firstDeliveryDay(cutoff, now = new Date()) {
   const { date, minutes } = lagos(now);
   const c = hm(cutoff) ?? 18 * 60;

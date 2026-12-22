@@ -124,15 +124,14 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
     const b = req.biz;
     if (b.mode === 'bookings') return res.redirect(`/${b.slug}`);
     const [, , areas] = await live(b);
-    res.status(error ? 400 : 200).send(S.checkout({ biz: b, areas, methods: methodsOf(b), firstDay: L.firstDeliveryDay(b.order_cutoff, now()), error, v }));
+    res.status(error ? 400 : 200).send(S.checkout({ biz: b, areas, methods: methodsOf(b), days: L.deliveryDays(b, now()), today: L.lagos(now()).date, error, v }));
   }
   app.get('/:slug/checkout', loadBiz, h((req, res) => checkoutPage(req, res)));
   app.post('/:slug/checkout', loadBiz, h(async (req, res) => {
     const b = req.biz, v = req.body;
     if (b.mode === 'bookings') return res.redirect(`/${b.slug}`);
-    if (b.demo) return res.send(S.demoDone({ biz: b, kind: 'order' }));   // example stores never save orders
     const fail = (error) => checkoutPage(req, res, { error, v });
-    if (!limit(req.ip)) return fail('Too many orders from this connection. Try again later.');
+    if (!b.demo && !limit(req.ip)) return fail('Too many orders from this connection. Try again later.');
     let cart;
     try { cart = JSON.parse(v.cart || '[]'); } catch { cart = []; }
     const want = new Map();
@@ -147,9 +146,10 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
     if (!method) return fail('Choose how you will pay.');
     let day = null;
     if (b.mode === 'food') {
-      const first = L.firstDeliveryDay(b.order_cutoff, now());
+      // Only days after the cut-off when the kitchen is open.
+      const ok = L.deliveryDays(b, now(), 31);
       day = String(v.day || '');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < first || day > L.addDays(first, 30)) return fail(`Choose a delivery day from ${L.dayLabel(first)}.`);
+      if (!ok.includes(day)) return fail(`Choose a delivery day from ${L.dayLabel(ok[0] || L.firstDeliveryDay(b.order_cutoff, now()))}.`);
     }
     const areas = await db.q('SELECT * FROM delivery_areas WHERE business_id = $1', [b.id]);
     let area = null;
@@ -157,6 +157,17 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
       area = areas.find((a) => String(a.id) === String(v.area));
       if (!area) return fail('Choose your delivery area.');
       if (!L.clip(v.address, 160)) return fail('Enter your delivery address.');
+    }
+    // Example stores check everything a real store checks, then show the order they would have made.
+    // Nothing is saved, no stock moves and no payment starts.
+    if (b.demo) {
+      const rows = await db.q('SELECT * FROM items WHERE business_id = $1 AND id = ANY($2) AND available ORDER BY id', [b.id, [...want.keys()]]);
+      if (rows.length !== want.size) return fail('Something in your cart is no longer on sale. Check your cart and try again.');
+      const short = rows.find((r) => r.stock != null && r.stock < want.get(r.id));
+      if (short) return fail(short.stock ? `Only ${short.stock} ${short.name} left. Lower the number in your cart.` : `${short.name} just sold out. Remove it from your cart.`);
+      const lines = rows.map((r) => ({ name: r.name, price_kobo: r.price_kobo, qty: want.get(r.id) }));
+      const sub = lines.reduce((n, l) => n + l.price_kobo * l.qty, 0), fee = L.deliveryFee(b, area, sub);
+      return res.send(S.demoDone({ biz: b, kind: 'order', summary: { lines, sub, fee, total: sub + fee, area: area?.name || '', day, method } }));
     }
     const code = L.newCode();
     // Prices and stock come from the database, inside one transaction, never from the browser.
@@ -250,22 +261,31 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
     if (!service) return res.redirect(`/${b.slug}`);
     const today = L.lagos(now()).date;
     const days = Array.from({ length: 14 }, (_, i) => { const date = L.addDays(today, i); return { date, open: Boolean(b.hours[L.weekdayOf(date)]) }; });
-    const pick = days.find((d) => d.date === (day || req.query.d)) || days.find((d) => d.open) || days[0];
-    res.status(error ? 400 : 200).send(S.bookPage({ biz: b, service, days, day: pick.date, slots: await slotsFor(b, service, pick.date), depositKobo: depositOf(b, service), methods: methodsOf(b), error, v }));
+    let pick = days.find((d) => d.date === (day || req.query.d));
+    let slots = pick ? await slotsFor(b, service, pick.date) : null;
+    // No day chosen yet: open on the first day that still has a free time (late in the day, that's tomorrow or later).
+    if (!pick) for (const d of days.filter((x) => x.open)) { const s2 = await slotsFor(b, service, d.date); if (s2.length) { pick = d; slots = s2; break; } }
+    if (!pick) { pick = days.find((d) => d.open) || days[0]; slots = await slotsFor(b, service, pick.date); }
+    res.status(error ? 400 : 200).send(S.bookPage({ biz: b, service, days, day: pick.date, slots, depositKobo: depositOf(b, service), methods: methodsOf(b), error, v }));
   }
   app.get('/:slug/book', loadBiz, h((req, res) => bookForm(req, res)));
   app.post('/:slug/book', loadBiz, h(async (req, res) => {
     const b = req.biz, v = req.body;
     if (b.mode !== 'bookings') return res.redirect(`/${b.slug}`);
-    if (b.demo) return res.send(S.demoDone({ biz: b, kind: 'booking' }));
     const fail = (error) => bookForm(req, res, { day: v.d, error, v });
-    if (!limit(req.ip)) return fail('Too many bookings from this connection. Try again later.');
+    if (!b.demo && !limit(req.ip)) return fail('Too many bookings from this connection. Try again later.');
     const name = L.clip(v.name, 60), ph = L.phone(v.phone), start = parseInt(v.t, 10), day = String(v.d || '');
     if (!name) return fail('Enter your name.');
     if (!ph) return fail('Enter a Nigerian phone number, like 0803 123 4567.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isInteger(start)) return fail('Choose a time.');
     const today = L.lagos(now()).date;
     if (day < today || day > L.addDays(today, 13)) return fail('Choose a day in the next two weeks.');
+    if (b.demo) {
+      const service = /^\d+$/.test(String(v.s)) && await db.one('SELECT * FROM services WHERE id = $1 AND business_id = $2 AND active', [v.s, b.id]);
+      if (!service) return res.redirect(`/${b.slug}`);
+      if (!(await slotsFor(b, service, day)).includes(start)) return fail('That time is not free. Please choose another.');
+      return res.send(S.demoDone({ biz: b, kind: 'booking', summary: { service: service.name, minutes: service.minutes, price: service.price_kobo, deposit: depositOf(b, service), day, start } }));
+    }
     const code = L.newCode();
     // Lock the business row so two customers cannot take the last place at the same moment.
     const { row: made, again } = await onlyOnce(onceKey(b, v), () => db.tx(async (t) => {

@@ -79,7 +79,7 @@ export function mountAccount(app, { db, h, secret, now, host, send, setSession }
   async function sendVerify(req, owner) {
     if (!L.emailOk(owner.email)) return;
     const link = `${host(req)}/verify-email?o=${owner.id}&t=${verifyToken(owner.id, owner.email)}`;
-    await send({ to: owner.email, subject: 'Confirm your email for Shop68', lines: [`Hello ${String(owner.name || '').split(' ')[0]},`, 'Tap the button to confirm this is your email. We use it for new-order alerts and to help you if you forget your password.'], link: { text: 'Confirm my email', href: link } });
+    return send({ to: owner.email, subject: 'Confirm your email for Shop68', lines: [`Hello ${String(owner.name || '').split(' ')[0]},`, 'Tap the button to confirm this is your email. We use it for new-order alerts and to help you if you forget your password.'], link: { text: 'Confirm my email', href: link } });
   }
   app.get('/verify-email', h(async (req, res) => {
     const id = parseInt(req.query.o, 10), o = id && await db.one('SELECT id, email FROM owners WHERE id = $1', [id]);
@@ -91,7 +91,8 @@ export function mountAccount(app, { db, h, secret, now, host, send, setSession }
   app.post('/admin/verify/resend', h(async (req, res) => {
     if (!req.owner) return res.redirect('/login');
     if (!resendLimit(req.owner.id)) return res.redirect('/admin?err=' + encodeURIComponent('We have sent a few already. Check your spam folder, or try again in an hour.'));
-    await sendVerify(req, req.owner);
+    const sent = await sendVerify(req, req.owner);
+    if (sent === false && mailOn()) return res.redirect('/admin?err=' + encodeURIComponent('We could not send the email just now. Please try again in a few minutes.'));
     res.redirect('/admin?msg=' + encodeURIComponent(`We sent a new link to ${req.owner.email}.`));
   }));
 

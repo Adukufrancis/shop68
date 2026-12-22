@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { esc, naira, phoneShown, clock, dayLabel, hm, duration, lagos } from '../lib.js';
+import { esc, naira, phoneShown, clock, dayLabel, hm, duration, lagos, addDays } from '../lib.js';
 import { page, flash, icon } from './layout.js';
 import { themeCss, palette } from '../themes.js';
 import { isBusiness } from '../plans.js';
@@ -70,7 +70,7 @@ function trust(biz, areas, methods, status) {
   else if (biz.address) t.push(['pin', 'Find us', esc(biz.address)]);
   const pw = payWords(biz, methods);
   if (pw) t.push([methods.includes('online') ? 'lock' : 'card', 'How to pay', pw]);
-  t.push(['clock', status.open ? 'Open now' : 'Hours', biz.mode === 'food' ? `Order by ${clock(hm(biz.order_cutoff) ?? 1080)} for tomorrow` : esc(status.text.replace(/^Open now · /, ''))]);
+  t.push(['clock', `<span data-hours-status="head">${status.open ? 'Open now' : 'Hours'}</span>`, biz.mode === 'food' ? `Order by ${clock(hm(biz.order_cutoff) ?? 1080)} for tomorrow` : `<span data-hours-status="short">${esc(status.text.replace(/^Open now · /, ''))}</span>`]);
   if (biz.whatsapp) t.push(['wa', 'Questions?', `<a href="https://wa.me/${biz.whatsapp}">Chat on WhatsApp</a>`]);
   return `<section class="trust"><ul class="w">${t.map(([ic, h, p]) => `<li>${icon(ic)}<span><b>${h}</b><small>${p}</small></span></li>`).join('')}</ul></section>`;
 }
@@ -80,7 +80,7 @@ function hero(biz, { status, chips }) {
   const words = `<h1 data-live="headline">${esc(biz.headline || biz.name)}</h1>
     <p class="tag" data-live="tagline" ${biz.tagline ? '' : 'hidden'}>${esc(biz.tagline)}</p>
     <div class="cta"><a class="btn accent" href="${cta[0]}">${cta[1]}</a>${biz.whatsapp ? `<a class="btn line" href="https://wa.me/${biz.whatsapp}">${icon('wa', 'ic sm')} WhatsApp</a>` : ''}</div>
-    <ul class="chips"><li class="${status.open ? 'open' : ''}">${esc(status.text)}</li>${chips.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
+    <ul class="chips"><li class="${status.open ? 'open' : ''}" data-hours-status="full">${esc(status.text)}</li>${chips.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
   const photo = biz.cover_id ? `<img class="cover" src="/p/${biz.cover_id}" alt="">` : '<div class="cover none"></div>';
   return `<section class="hero">${photo}<div class="hero-in">${words}</div></section>`;
 }
@@ -145,7 +145,7 @@ function footer(biz, { now = new Date(), methods = [] } = {}) {
     ${biz.address ? `<p class="addr">${icon('pin', 'ic sm')} ${esc(biz.address)}</p>` : ''}
     ${biz.whatsapp ? `<p class="addr">${icon('wa', 'ic sm')} ${esc(phoneShown(biz.whatsapp))}</p>` : ''}
   </div>
-  <div class="hours-card"><h2>Opening hours</h2><p class="now ${status.open ? 'open' : ''}">${esc(status.text)}</p>
+  <div class="hours-card"><h2>Opening hours</h2><p class="now ${status.open ? 'open' : ''}" data-hours-status="full">${esc(status.text)}</p><script type="application/json" id="store-hours">${JSON.stringify(biz.hours).replace(/</g, '\\u003c')}</script>
     <table class="hours">${biz.hours.map((h, i) => `<tr class="${i === today ? 'today' : ''}"><th>${DAYS[i]}</th><td>${h ? `${clock(hm(h.open))} – ${clock(hm(h.close))}` : 'Closed'}</td></tr>`).join('')}</table></div>
 </div></section>
 <footer class="sf"><div class="w sf-in">
@@ -201,7 +201,7 @@ export function itemPage({ biz, item, items, more, areas = [], methods = [] }) {
   });
 }
 
-export function checkout({ biz, areas, methods, firstDay, error, v = {} }) {
+export function checkout({ biz, areas, methods, days, today, error, v = {} }) {
   const label = { delivery: biz.mode === 'food' || biz.mode === 'products' ? 'Pay on delivery' : 'Pay at the shop', transfer: 'Bank transfer', online: 'Card, transfer or USSD (Paystack)' };
   const help = { delivery: 'Cash or transfer when your order arrives.', transfer: `Transfer to ${esc(biz.bank_name)} after you order. The account details show on the next page.`, online: 'Pay securely now on Paystack.' };
   return storePage({
@@ -225,7 +225,7 @@ export function checkout({ biz, areas, methods, firstDay, error, v = {} }) {
         <p class="muted small">Area not listed? ${biz.whatsapp ? `<a href="https://wa.me/${biz.whatsapp}?text=${encodeURIComponent(`Hello ${biz.name}, do you deliver to my area?`)}">Ask on WhatsApp</a>` : 'Ask the shop'} before you order.</p>
       </fieldset>
       <label>Address <input name="address" required maxlength="160" value="${esc(v.address)}" autocomplete="street-address"></label>` : `<p>Collect your order from <b>${esc(biz.address || biz.name)}</b>.</p>`}
-      ${biz.mode === 'food' ? `<label>Delivery day <input type="date" name="day" min="${firstDay}" value="${esc(v.day || firstDay)}" required><small>Order by ${clock(hm(biz.order_cutoff) ?? 1080)} for the next day.</small></label>` : ''}
+      ${biz.mode === 'food' ? `<label>Delivery day <select name="day" required>${(days || []).map((d, i) => `<option value="${d}" ${(v.day ? v.day === d : i === 0) ? 'selected' : ''}>${dayLabel(d)}${today && d === addDays(today, 1) ? ' · tomorrow' : ''}${i === 0 ? ' (earliest)' : ''}</option>`).join('')}</select><small>${today && days?.[0] === addDays(today, 1) ? `You're ordering before today's ${clock(hm(biz.order_cutoff) ?? 1080)} cut-off, so the earliest delivery is tomorrow.` : `Orders after ${clock(hm(biz.order_cutoff) ?? 1080)} miss the next day, so the earliest delivery is ${days?.[0] ? dayLabel(days[0]) : 'shown here'}.`} Food is cooked for the day you choose. Same-day delivery isn't offered.</small></label>` : ''}
       <label>Note <span class="opt">(optional)</span><input name="note" maxlength="200" value="${esc(v.note)}"></label>
     </div></section>
     <section><h2>Payment</h2><div class="pay">${methods.map((m, i) => `<label class="paym"><input type="radio" name="pay" value="${m}" ${(v.pay ? v.pay === m : i === 0) ? 'checked' : ''} required><span><b>${label[m]}</b><small>${help[m]}</small></span></label>`).join('')}</div></section>
@@ -250,6 +250,7 @@ export function bookPage({ biz, service, days, day, slots, depositKobo, methods,
   <form method="post" action="/${biz.slug}/book" class="bk-form" data-once-form><input type="hidden" name="once" value="${onceToken()}">
     <input type="hidden" name="s" value="${service.id}"><input type="hidden" name="d" value="${day}">
     <h2>Time on ${dayLabel(day)}</h2>
+    <p class="muted small slot-why">${esc(service.name)} takes ${duration(service.minutes)}. Only times that are free for the whole ${duration(service.minutes)} and finish by closing are shown; full or past times are left out.</p>
     ${slots.length ? `<div class="slots">${slots.map((m) => `<label><input type="radio" name="t" value="${m}" required ${String(v.t) === String(m) ? 'checked' : ''}><span>${clock(m)}</span></label>`).join('')}</div>
     <div class="fields">
       <label>Name <input name="name" required maxlength="60" value="${esc(v.name)}" autocomplete="name"></label>
@@ -257,10 +258,10 @@ export function bookPage({ biz, service, days, day, slots, depositKobo, methods,
       ${depositKobo ? `<label>Email <span class="opt">for your receipt (optional)</span><input name="email" type="email" maxlength="120" value="${esc(v.email)}"></label>` : ''}
       <label>Note <span class="opt">(optional)</span><input name="note" maxlength="200" value="${esc(v.note)}"></label>
     </div>
-    ${depositKobo ? `<p class="dep">A deposit of <b>${naira(depositKobo)}</b> holds your time. You pay it now on Paystack and the rest at the shop.</p>`
+    ${depositKobo ? `<p class="dep">A deposit of <b>${naira(depositKobo)}</b> holds your time. You pay it now on Paystack and the rest, <b>${naira(service.price_kobo - depositKobo)}</b>, at the shop.</p>`
       : methods.length ? `<p class="muted">You pay at the shop.</p>` : ''}
     <button class="btn accent block">${depositKobo ? `Pay ${naira(depositKobo)} deposit and book` : `Book for ${naira(service.price_kobo)}`}</button>`
-      : '<p class="soon">No free times this day. Try another day.</p>'}
+      : `<p class="soon">No free times this day: it's fully booked, closed, or too late for ${duration(service.minutes)} before closing. Try another day.</p>`}
   </form>
 </main>`,
   });
@@ -292,10 +293,21 @@ export function receipt({ biz, kind, x, lines, wa, error }) {
 export const closed = (biz) => storePage({ biz, title: biz.name, body: `<main class="w receipt"><h1>${esc(biz.name)}</h1><p>This store is closed for now. Please check back later.</p></main>` });
 
 /** What a customer would see after ordering, in an example store, where nothing is saved. */
-export const demoDone = ({ biz, kind }) => storePage({ biz, title: `Demo ${kind} · ${biz.name}`, body: `${header(biz)}<main class="w receipt demo-done">
+const PAY_WORDS = { online: 'Card, transfer or USSD on Paystack', transfer: 'Bank transfer', delivery: 'Pay on delivery' };
+export const demoDone = ({ biz, kind, summary }) => storePage({ biz, title: `Demo ${kind} · ${biz.name}`, body: `${header(biz)}<main class="w receipt demo-done">
   <p class="big-tick" aria-hidden="true">✓</p>
   <h1>That's how easy it is.</h1>
-  <p class="lead-l">In a real store, this ${kind} would now be in the owner's dashboard, with an email alert${kind === 'order' ? ' and the customer\'s receipt' : ' and the time held'}. Because this is a demo, nothing was saved and no one was charged.</p>
+  <p class="lead-l">This is a demo, so nothing was saved and no one was charged. In a real store, this ${kind} would now be in the owner's dashboard, with an email alert${kind === 'order' ? ' and the customer\'s receipt' : ' and the time held'}.</p>
+  ${summary && kind === 'order' ? `<section class="demo-sum" aria-label="The order this demo would have made"><h2>The order you just tried</h2><ul class="rlines">
+    ${summary.lines.map((l) => `<li>${l.qty} × ${esc(l.name)} <span class="r">${naira(l.price_kobo * l.qty)}</span></li>`).join('')}
+    <li>${summary.area ? `Delivery to ${esc(summary.area)}` : 'Pick-up'} <span class="r">${summary.area && !summary.fee ? 'Free' : naira(summary.fee)}</span></li>
+    <li><b>Total</b> <span class="r"><b>${naira(summary.total)}</b></span></li>
+    ${summary.day ? `<li>For ${dayLabel(summary.day)}</li>` : ''}
+    <li>Payment: ${PAY_WORDS[summary.method] || ''}</li></ul></section>` : ''}
+  ${summary && kind === 'booking' ? `<section class="demo-sum" aria-label="The booking this demo would have made"><h2>The booking you just tried</h2><ul class="rlines">
+    <li><b>${esc(summary.service)}</b>, ${dayLabel(summary.day)} at ${clock(summary.start)} <span class="r">${duration(summary.minutes)}</span></li>
+    <li>Price <span class="r">${naira(summary.price)}</span></li>
+    ${summary.deposit ? `<li>Deposit to hold the time <span class="r">${naira(summary.deposit)}</span></li><li>Pay at the shop <span class="r">${naira(summary.price - summary.deposit)}</span></li>` : ''}</ul></section>` : ''}
   <div class="cta"><a class="btn accent" href="/signup">Start your store free</a><a class="btn line" href="/${biz.slug}">Back to the demo</a></div>
   <p class="muted small">Your store would look like this, with your own products, prices, colours and link.</p>
   <script>try{localStorage.removeItem("cart:${esc(biz.slug)}")}catch(e){}</script>

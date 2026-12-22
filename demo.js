@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import * as L from './lib.js';
 
 // Shop68's three example stores. Visitors browse them, fill a cart and try checkout; no order is ever saved.
@@ -59,11 +60,11 @@ const svg = (inner) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" view
 
 const hours = (o, c, sat = ['10:00', '16:00'], sun = null) => JSON.stringify([sun, ...Array(5).fill({ open: o, close: c }), sat ? { open: sat[0], close: sat[1] } : null]);
 // Kept in step with the examples on the home page (e.g. Gwarinpa ₦3,000). Change both together.
-const AREAS = [['Wuse 2', 1500], ['Garki', 1500], ['Maitama', 2000], ['Gwarinpa', 3000], ['Lugbe', 3000], ['Kubwa', 3500]];
+export const AREAS = [['Wuse 2', 1500], ['Garki', 1500], ['Maitama', 2000], ['Gwarinpa', 3000], ['Lugbe', 3000], ['Kubwa', 3500]];
 /** Raise this when the demo content changes: older demo stores are rebuilt on the next start. */
-export const DEMO_VERSION = 2;
+export const DEMO_VERSION = 4;
 
-const STORES = [
+export const STORES = [
   {
     slug: 'demofashion', name: 'Adire House', mode: 'products', theme: 'adire', hero: 'photo', free: 50000,
     headline: 'Wear the indigo.', tagline: 'Hand-dyed adire from Abeokuta, made into everyday clothes. Delivered across Abuja.',
@@ -101,7 +102,7 @@ const STORES = [
   {
     slug: 'demosalon', name: 'Glow by Ifeoma', mode: 'bookings', theme: 'oxblood', hero: 'split',
     headline: 'Braids that last.', tagline: 'Knotless, locs and wigs in Garki. Book your chair in a minute.',
-    about: 'Six chairs, ten years and a lot of patience. This is a demo store made by Shop68 to show how bookings work.',
+    about: 'Three chairs, ten years and a lot of patience. Up to three clients at a time, so book ahead on Saturdays. This is a demo store made by Shop68 to show how bookings work.',
     address: '22 Ahmadu Bello Way, Garki, Abuja', hoursJ: hours('09:00', '19:00', ['09:00', '19:00']), cover: ['hair', '#1b1210', '#e8b9a0'], capacity: 3, deposit: 20,
     items: [
       ['Knotless braids (medium)', 18000, 240, 'Hair included. Wash and blow-dry before we start.', ['hair', '#1b1210', '#f1c9b3']],
@@ -115,6 +116,12 @@ const STORES = [
 ];
 
 export const DEMO_SLUGS = STORES.map((s) => s.slug);
+
+/** Adire House products have photos of their cloth (public/demo/items/<name>.jpg, a second view as <name>-2.jpg).
+ * The home page shows the same files, so a product looks the same everywhere. */
+export const itemSlug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const ITEM_DIR = new URL('./public/demo/items/', import.meta.url);
+const itemPhotos = (name) => [itemSlug(name), `${itemSlug(name)}-2`].map((f) => new URL(`${f}.jpg`, ITEM_DIR)).filter((u) => fs.existsSync(u)).map((u) => fs.readFileSync(u));
 
 export function picture(spec, seed) {
   const [kind, a, b, c] = spec;
@@ -145,7 +152,10 @@ export async function ensureDemos(db) {
           await t.q('INSERT INTO services (business_id, name, description, price_kobo, minutes, photo_id) VALUES ($1,$2,$3,$4,$5,$6)', [b.id, name, description, price * 100, minutes, await pic(spec, i + 1)]);
         } else {
           const [name, category, price, compare, stock, description, ...specs] = it;
-          const photos = []; for (const [k, sp] of specs.entries()) photos.push(await pic(sp, i * 10 + k + 1));
+          const photos = [];
+          const real = s.slug === 'demofashion' ? itemPhotos(name) : [];
+          if (real.length) for (const data of real) photos.push((await t.one("INSERT INTO photos (business_id, mime, data) VALUES ($1, 'image/jpeg', $2) RETURNING id", [b.id, data])).id);
+          else for (const [k, sp] of specs.entries()) photos.push(await pic(sp, i * 10 + k + 1));
           await t.q('INSERT INTO items (business_id, name, category, price_kobo, compare_kobo, stock, description, photos) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
             [b.id, name, category, price * 100, compare ? compare * 100 : null, stock, description, photos]);
         }

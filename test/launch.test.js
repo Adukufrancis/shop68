@@ -273,11 +273,37 @@ test('demo stores: browse and try checkout or booking, nothing saved; theme gall
   }
   const item = await db.one("SELECT i.id FROM items i JOIN businesses b ON b.id = i.business_id WHERE b.slug = 'demofashion' AND i.stock IS NULL LIMIT 1");
   const before = (await db.one('SELECT COUNT(*)::int AS n FROM orders')).n;
-  let r = await browser().post('/demofashion/checkout', { cart: JSON.stringify([{ id: item.id, qty: 1 }]), name: 'Visitor', phone: '08050000000', pay: 'delivery' });
+  // A demo checkout checks what a real one checks, then shows the order it would have made. Nothing is saved.
+  const gw = await db.one("SELECT a.id, a.fee_kobo FROM delivery_areas a JOIN businesses b ON b.id = a.business_id WHERE b.slug = 'demofashion' AND a.name = 'Gwarinpa'");
+  const it = await db.one('SELECT name, price_kobo FROM items WHERE id = $1', [item.id]);
+  const order = { cart: JSON.stringify([{ id: item.id, qty: 1 }]), name: 'Visitor', phone: '08050000000', pay: 'delivery' };
+  let r = await browser().post('/demofashion/checkout', order);
+  assert.equal(r.status, 400); assert.match(r.text, /Choose your delivery area/);
+  r = await browser().post('/demofashion/checkout', { ...order, phone: '123' });
+  assert.equal(r.status, 400); assert.match(r.text, /Nigerian phone number/);
+  r = await browser().post('/demofashion/checkout', { ...order, area: String(gw.id), address: '5 Ademola Street' });
   assert.match(r.text, /That's how easy it is/);
+  const naira = (k) => '₦' + (k / 100).toLocaleString('en-NG');
+  assert.ok(r.text.includes(`Delivery to Gwarinpa <span class="r">${naira(gw.fee_kobo)}</span>`), 'delivery fee shown');
+  assert.ok(r.text.includes(`<b>${naira(it.price_kobo + gw.fee_kobo)}</b>`), 'total = item + delivery, worked out on the server');
   assert.equal((await db.one('SELECT COUNT(*)::int AS n FROM orders')).n, before, 'no order saved');
-  r = await browser().post('/demosalon/book', { s: '1', d: '2026-12-22', t: '600', name: 'V', phone: '08050000000' });
-  assert.match(r.text, /That's how easy it is/);
+  // Food: the delivery day must be after the cut-off.
+  const dish = await db.one("SELECT i.id FROM items i JOIN businesses b ON b.id = i.business_id WHERE b.slug = 'demokitchen' ORDER BY i.id LIMIT 1");
+  const ka = await db.one("SELECT a.id FROM delivery_areas a JOIN businesses b ON b.id = a.business_id WHERE b.slug = 'demokitchen' LIMIT 1");
+  const meal = { cart: JSON.stringify([{ id: dish.id, qty: 2 }]), name: 'Visitor', phone: '08050000000', pay: 'delivery', area: String(ka.id), address: 'Wuse' };
+  r = await browser().post('/demokitchen/checkout', { ...meal, day: '2026-12-21' });
+  assert.equal(r.status, 400); assert.match(r.text, /Choose a delivery day/);
+  r = await browser().post('/demokitchen/checkout', { ...meal, day: '2026-12-22' });
+  assert.match(r.text, /The order you just tried/); assert.match(r.text, /For Tue, 22 Dec|For Tue 22 Dec/);
+  // Bookings: only free times, with the deposit worked out.
+  const svc = await db.one("SELECT s.id, s.price_kobo FROM services s JOIN businesses b ON b.id = s.business_id WHERE b.slug = 'demosalon' ORDER BY s.id LIMIT 1");
+  const booked = (await db.one('SELECT COUNT(*)::int AS n FROM bookings')).n;
+  r = await browser().post('/demosalon/book', { s: String(svc.id), d: '2026-12-22', t: '45', name: 'V', phone: '08050000000' });
+  assert.equal(r.status, 400); assert.match(r.text, /not free/);
+  r = await browser().post('/demosalon/book', { s: String(svc.id), d: '2026-12-22', t: '600', name: 'V', phone: '08050000000' });
+  assert.match(r.text, /The booking you just tried/);
+  assert.ok(r.text.includes(naira(Math.round(svc.price_kobo * 0.2))), 'the 20% deposit');
+  assert.equal((await db.one('SELECT COUNT(*)::int AS n FROM bookings')).n, booked, 'no booking saved');
   const photo = await db.one("SELECT mime FROM photos p JOIN businesses b ON b.id = p.business_id WHERE b.slug = 'demokitchen' LIMIT 1");
   assert.equal(photo.mime, 'image/svg+xml');
   r = await browser().get('/themes'); assert.match(r.text, /demofashion\?theme=chalk/); assert.match(r.text, /signup\?theme=shea/);
@@ -531,4 +557,123 @@ test('HQ: with HQ_EMAILS set, a team phone alone is not enough; the confirmed te
     await db.q("UPDATE owners SET email = 'someone@else.test' WHERE phone = '2348099990001'");
     assert.equal((await o.get('/hq')).status, 404, 'a different email is refused');
   } finally { delete process.env.HQ_EMAILS; process.env.HQ_PHONES = phones; }
+});
+
+test('opening hours follow the clock in Lagos, day by day', async () => {
+  const { openNow } = await import('../views/store.js');
+  const biz = { hours: [null, { open: '09:00', close: '18:00' }, null, null, null, null, { open: '10:00', close: '16:00' }] };
+  const at = (iso) => openNow(biz, new Date(iso)).text;
+  assert.equal(at('2026-12-19T14:00:00Z'), 'Open now · closes 4:00pm', 'Saturday 3pm in Lagos');
+  assert.equal(at('2026-12-19T15:30:00Z'), 'Closed · opens Monday 9:00am', 'Saturday 4:30pm: past closing');
+  assert.equal(at('2026-12-19T08:30:00Z'), 'Closed · opens 10:00am', 'Saturday 9:30am: later today');
+  assert.equal(at('2026-12-20T12:00:00Z'), 'Closed · opens tomorrow 9:00am', 'Sunday');
+  assert.equal(at('2026-12-21T16:59:00Z'), 'Open now · closes 6:00pm', 'Monday 5:59pm');
+  assert.equal(at('2026-12-21T17:00:00Z'), 'Closed · opens Saturday 10:00am', 'Monday 6pm on the dot is closed');
+  assert.equal(openNow({ hours: [null, null, null, null, null, null, null] }, new Date()).text, 'Closed');
+  // Store pages are never kept stale by the browser, and carry the hours so the page can update itself.
+  const r = await fetch(base + '/demofashion');
+  assert.equal(r.headers.get('cache-control'), 'no-cache');
+  assert.match(await r.text(), /id="store-hours"/);
+});
+
+test('set-up guide: comes back to the right step, keeps what was saved, no repeated areas', async () => {
+  const o = await signup('08039120007', 'resumeshop', { business: '' });
+  let r = await o.get('/admin/welcome');
+  assert.match(r.text, /Step 2 of 6/, 'a new account starts at step 2');
+  await o.post('/admin/welcome/business', { business: 'Resume Fabrics', mode: 'products' });
+  r = await o.get('/admin/welcome');
+  assert.match(r.text, /Step 3 of 6/, 'after naming the business, it resumes at step 3');
+  assert.match((await o.get('/admin/welcome?step=2')).text, /value="Resume Fabrics"/, 'the saved name is still there');
+  // Back and forward through payments with the same area: one area, the newest fee.
+  const pay = { pay_delivery: 'on', area: 'Wuse 2', fee: '1500' };
+  await o.post('/admin/welcome/pay', pay);
+  await o.post('/admin/welcome/pay', { ...pay, area: 'wuse 2', fee: '2000' });
+  const areas = await db.q("SELECT a.name, a.fee_kobo FROM delivery_areas a JOIN businesses b ON b.id = a.business_id WHERE b.slug = 'resumeshop'");
+  assert.equal(areas.length, 1); assert.equal(areas[0].fee_kobo, 200000);
+  r = await o.post('/admin/welcome/pay', {});
+  assert.match(decodeURIComponent(r.location), /at least one way to get paid/, 'payments step needs a way to pay');
+  await o.post('/admin/welcome/first', { name: 'Ankara', price: '5000' });
+  assert.match((await o.get('/admin/welcome')).text, /Step 5 of 6/);
+  r = await o.post('/admin/welcome/first', { name: '', price: '' });
+  assert.equal((await db.one("SELECT COUNT(*)::int AS n FROM items i JOIN businesses b ON b.id = i.business_id WHERE b.slug = 'resumeshop'")).n, 1);
+});
+
+test('booking page opens on the first day that still has a free time', async () => {
+  const svc = await db.one("SELECT s.id FROM services s JOIN businesses b ON b.id = s.business_id WHERE b.slug = 'demosalon' ORDER BY s.id LIMIT 1");
+  // NOW is Monday 21 Dec, 10:00 in Lagos: today still has times.
+  let r = await browser().get(`/demosalon/book?s=${svc.id}`);
+  assert.match(r.text, /aria-current="date"[^>]*>[\s\S]*?<b>21<\/b>|href="[^"]*d=2026-12-21" class="on/);
+  // Fill today up: the page opens on tomorrow instead of an empty today.
+  await db.q("UPDATE businesses SET hours = jsonb_set(hours, '{1}', '{\"open\":\"09:00\",\"close\":\"10:00\"}') WHERE slug = 'demosalon'");
+  try {
+    r = await browser().get(`/demosalon/book?s=${svc.id}`);
+    assert.match(r.text, /Time on Tue, 22 Dec/);
+  } finally { await db.q("UPDATE businesses SET hours = jsonb_set(hours, '{1}', '{\"open\":\"09:00\",\"close\":\"19:00\"}') WHERE slug = 'demosalon'"); }
+});
+
+test('home page examples come from the Adire House demo store, and every order adds up', async () => {
+  const { P, O, SHOP, CUSTOMERS, DASH, AREA, feeFor } = await import('../views/examples.js');
+  const k = (n) => '₦' + n.toLocaleString('en-NG');
+  // Every product the home page shows is the demo store's product: same name, price, sale price and stock.
+  const rows = await db.q("SELECT i.name, i.price_kobo, i.compare_kobo, i.stock, i.photos FROM items i JOIN businesses b ON b.id = i.business_id WHERE b.slug = 'demofashion'");
+  assert.equal(rows.length, Object.keys(P).length);
+  for (const r of rows) {
+    const p = Object.values(P).find((x) => x.name === r.name);
+    assert.ok(p, `${r.name} is in the examples`);
+    assert.deepEqual([p.price * 100, p.was ? p.was * 100 : null, p.stock], [r.price_kobo, r.compare_kobo, r.stock], r.name);
+  }
+  // Demo store products use the same photos as the home page (JPEG files, not drawings).
+  const ph = await db.one("SELECT p.mime, length(p.data) AS n FROM photos p WHERE p.id = $1", [rows.find((r) => r.name === 'Indigo two-piece').photos[0]]);
+  assert.equal(ph.mime, 'image/jpeg');
+  const fs = await import('node:fs');
+  assert.equal(Number(ph.n), fs.statSync(new URL('../public/demo/items/indigo-two-piece.jpg', import.meta.url)).size);
+  // Delivery fees are the demo store's.
+  const areas = await db.q("SELECT a.name, a.fee_kobo FROM delivery_areas a JOIN businesses b ON b.id = a.business_id WHERE b.slug = 'demofashion'");
+  for (const a of areas) assert.equal(AREA[a.name] * 100, a.fee_kobo, a.name);
+  // Every order: items × prices = subtotal, plus the area's fee (free from the threshold) = total.
+  for (const o of Object.values(O)) {
+    const sub = o.lines.reduce((n, l) => n + P[l.key].price * l.qty, 0);
+    assert.equal(o.sub, sub, `${o.code} subtotal`);
+    assert.equal(o.fee, sub >= SHOP.freeFrom ? 0 : AREA[o.area], `${o.code} delivery`);
+    assert.equal(o.total, o.sub + o.fee, `${o.code} total`);
+  }
+  assert.equal(O.KQ5C8N.total, 41500); assert.equal(feeFor('Gwarinpa', 60000), 0, 'free over ₦50,000');
+  assert.equal(DASH.average, Math.round(DASH.sales / DASH.orders / 100) * 100);
+  // The page shows those same numbers, and no products that aren't in the demo store.
+  const home = (await browser().get('/')).text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  for (const t of [`${O.KQ5C8N.code}: ${k(O.KQ5C8N.total)} from Adaeze`, `Order #${O.KQ5C8N.code} ${k(O.KQ5C8N.total)}`, `Items ${k(O.KQ5C8N.sub)}`, `Delivery to ${O.KQ5C8N.area} ${k(O.KQ5C8N.fee)} Total ${k(O.KQ5C8N.total)}`,
+    `Total ${k(O.KQ5C8N.total)}. Order code ${O.KQ5C8N.code}`, `New order #${O.KQ5C8N.code} · ${k(O.KQ5C8N.total)}`, `${O.KQ5C8N.count} items in cart ${k(O.KQ5C8N.sub)}`,
+    `#${O.KQ5C7T.code} · 2 × Kampala shirt + Garki ${k(1500)} ${k(29500)}`, `#${O.KQ5C9A.code} · 1 × Tie-dye tote + Gwarinpa ${k(3000)} ${k(12500)}`, `#${O.KQ5C9A.code} · Bank transfer · ${k(12500)}`,
+    `#${O.KQ5C6R.code} · 1 × Eleko wrap skirt, 1 × Indigo palazzo + Maitama ${k(2000)} ${k(26000)}`, `Indigo two-piece ${k(32000)} ${k(40000)} Only 3 left`,
+    'Names, orders and figures in these previews are examples', `This is ${SHOP.name}, one of our demo stores`]) assert.ok(home.includes(t), `missing: ${t}`);
+  for (const old of ["Kemi's Adire", 'KKemi', 'AAdire', 'Olókun', 'Lagoon stripe', 'Sunburst', 'Eleko polka', 'kemisadire']) assert.ok(!home.includes(old), `old example left: ${old}`);
+  for (const c of CUSTOMERS) assert.ok(home.includes(`${c.orders} orders`) && home.includes(k(c.spent)), c.name);
+  // The preview's opening status is worked out from Adire House's hours, like the store page.
+  const { openNow } = await import('../views/store.js');
+  assert.ok(home.includes(openNow({ hours: SHOP.hours }, new Date()).text));
+});
+
+test('food delivery days: after the cut-off, and only days the kitchen is open', async () => {
+  const L = await import('../lib.js');
+  const closedSun = { order_cutoff: '18:00', hours: [null, ...Array(6).fill({ open: '09:00', close: '18:00' })] };
+  // Saturday 19 Dec, 5pm in Lagos: before the cut-off, so Sunday would be first, but Sunday is closed.
+  let d = L.deliveryDays(closedSun, new Date('2026-12-19T16:00:00Z'));
+  assert.equal(d[0], '2026-12-21'); assert.ok(!d.includes('2026-12-20')); assert.ok(!d.includes('2026-12-27'));
+  // Saturday 7pm: past the cut-off, so the first day is Monday anyway.
+  d = L.deliveryDays(closedSun, new Date('2026-12-19T18:00:00Z'));
+  assert.equal(d[0], '2026-12-21');
+  // No hours set: every day counts.
+  assert.equal(L.deliveryDays({ order_cutoff: '18:00', hours: Array(7).fill(null) }, new Date('2026-12-19T16:00:00Z'))[0], '2026-12-20');
+  // Before the cut-off (NOW is Monday 10am in Lagos) the page says the earliest day is tomorrow, and marks it.
+  const ck = (await browser().get('/demokitchen/checkout')).text;
+  assert.match(ck, /Tue, 22 Dec · tomorrow \(earliest\)/); assert.match(ck, /before today's 6:00pm cut-off/);
+  // The server refuses a closed day even if a page sends one.
+  await db.q("UPDATE businesses SET hours = $2 WHERE slug = $1", ['demokitchen', JSON.stringify(closedSun.hours)]);
+  try {
+    const dish = await db.one("SELECT i.id FROM items i JOIN businesses b ON b.id = i.business_id WHERE b.slug = 'demokitchen' ORDER BY i.id LIMIT 1");
+    const ka = await db.one("SELECT a.id FROM delivery_areas a JOIN businesses b ON b.id = a.business_id WHERE b.slug = 'demokitchen' LIMIT 1");
+    const r = await browser().post('/demokitchen/checkout', { cart: JSON.stringify([{ id: dish.id, qty: 1 }]), name: 'V', phone: '08050000000', pay: 'delivery', area: String(ka.id), address: 'Wuse', day: '2026-12-27' });
+    assert.equal(r.status, 400); assert.match(r.text, /Choose a delivery day/);
+    assert.doesNotMatch((await browser().get('/demokitchen/checkout')).text, /value="2026-12-27"/, 'Sunday is not offered');
+  } finally { await db.q("UPDATE businesses SET hours = $2 WHERE slug = $1", ['demokitchen', JSON.stringify([{ open: '12:00', close: '18:00' }, ...Array(5).fill({ open: '08:00', close: '20:00' }), { open: '09:00', close: '18:00' }])]); }
 });
