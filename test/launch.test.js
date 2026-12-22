@@ -321,7 +321,7 @@ test('create your store: account, business, personalise, payments, first item, l
   let b = await db.one("SELECT * FROM businesses WHERE name = 'Bola''s store'");
   assert.equal(b.theme, 'shea'); assert.equal(b.onboarded, false); assert.match(b.slug, /^bolaade/);
   assert.match((await o.get('/admin/welcome')).text, /Step 2 of 6/);
-  assert.match((await o.get('/admin')).text, /Finish your 2-minute set-up/);
+  assert.match((await o.get('/admin')).text, /Finish setting up your store/);
   r = await o.post('/admin/welcome/business', { mode: 'food', business: 'Bola Bakes' }); assert.match(r.location, /step=3/);
   r = await o.post('/admin/welcome/look', { slug: 'demofashion', theme: 'lagoon' }); assert.match(decodeURIComponent(r.location), /is taken/);
   r = await o.post('/admin/welcome/look', { slug: 'bolabakes', theme: 'lagoon', accent: '#ff3366', tagline: 'Cakes for every party.' }); assert.match(r.location, /step=4/);
@@ -564,11 +564,11 @@ test('opening hours follow the clock in Lagos, day by day', async () => {
   const biz = { hours: [null, { open: '09:00', close: '18:00' }, null, null, null, null, { open: '10:00', close: '16:00' }] };
   const at = (iso) => openNow(biz, new Date(iso)).text;
   assert.equal(at('2026-12-19T14:00:00Z'), 'Open now · closes 4:00pm', 'Saturday 3pm in Lagos');
-  assert.equal(at('2026-12-19T15:30:00Z'), 'Closed · opens Monday 9:00am', 'Saturday 4:30pm: past closing');
-  assert.equal(at('2026-12-19T08:30:00Z'), 'Closed · opens 10:00am', 'Saturday 9:30am: later today');
-  assert.equal(at('2026-12-20T12:00:00Z'), 'Closed · opens tomorrow 9:00am', 'Sunday');
+  assert.equal(at('2026-12-19T15:30:00Z'), 'Closed · opens Monday at 9:00am', 'Saturday 4:30pm: past closing');
+  assert.equal(at('2026-12-19T08:30:00Z'), 'Closed · opens in 30 min, at 10:00am', 'Saturday 9:30am: later today');
+  assert.equal(at('2026-12-20T12:00:00Z'), 'Closed · opens tomorrow at 9:00am', 'Sunday');
   assert.equal(at('2026-12-21T16:59:00Z'), 'Open now · closes 6:00pm', 'Monday 5:59pm');
-  assert.equal(at('2026-12-21T17:00:00Z'), 'Closed · opens Saturday 10:00am', 'Monday 6pm on the dot is closed');
+  assert.equal(at('2026-12-21T17:00:00Z'), 'Closed · opens Saturday at 10:00am', 'Monday 6pm on the dot is closed');
   assert.equal(openNow({ hours: [null, null, null, null, null, null, null] }, new Date()).text, 'Closed');
   // Store pages are never kept stale by the browser, and carry the hours so the page can update itself.
   const r = await fetch(base + '/demofashion');
@@ -712,4 +712,41 @@ test('help page names who handles refunds and how Paystack fees work, without in
   assert.match(t, /Help and contact/); assert.match(t, /Refunds for orders and bookings are decided and paid by the store/);
   assert.match(t, /charges the store owner its own fee/);
   assert.doesNotMatch(t, /RC ?\d{5,}|Plot \d+|\+234 ?\d{3}/);
+});
+
+test('three chairs: five customers booking the same time at once get three bookings, never four', async () => {
+  await signup('08039120990', 'threechairs', { mode: 'bookings' });
+  await db.q("UPDATE businesses SET mode = 'bookings', capacity = 3 WHERE slug = 'threechairs'");
+  const s = await db.one("INSERT INTO services (business_id, name, price_kobo, minutes) SELECT id, 'Cornrows', 600000, 90 FROM businesses WHERE slug = 'threechairs' RETURNING id");
+  const people = await Promise.all([0, 1, 2, 3, 4].map(async (i) => {
+    const c = browser();
+    const once = onceFrom((await c.get(`/threechairs/book?s=${s.id}&d=2026-12-22`)).text);
+    return { c, form: { s: String(s.id), d: '2026-12-22', t: '600', name: `Client ${i}`, phone: `0803000990${i}`, once } };
+  }));
+  await Promise.all(people.map(({ c, form }) => c.post('/threechairs/book', form, ip())));
+  const n = (await db.one("SELECT COUNT(*)::int AS n FROM bookings k JOIN businesses b ON b.id = k.business_id WHERE b.slug = 'threechairs' AND k.status <> 'cancelled'")).n;
+  assert.equal(n, 3, 'capacity 3 is never exceeded');
+  // A booking that overlaps (10:30 to 12:00 overlaps 10:00 to 11:30) also finds the chairs full; 11:30 is free again.
+  const page = (await browser().get(`/threechairs/book?s=${s.id}&d=2026-12-22`)).text;
+  assert.doesNotMatch(page, /name="t" value="630"/, '10:30 overlaps three bookings');
+  assert.match(page, /name="t" value="690"/, '11:30 starts when they finish');
+});
+
+test('terms and privacy match what the app does: all three plans, deletion in Settings, what the assistant shares', async () => {
+  const terms = (await browser().get('/terms')).text, privacy = (await browser().get('/privacy')).text;
+  assert.match(terms, /Pro and Business are paid in advance/); assert.match(terms, /Business includes everything in Pro/);
+  assert.match(terms, /go to Settings, then Delete account/);
+  assert.doesNotMatch(privacy, /within 30 days/, 'deletion is immediate, so no 30-day promise');
+  assert.match(privacy, /removed from Shop68 straight away/);
+  assert.match(privacy, /up to the last 16 messages in that chat, not the customer.s phone number/);
+});
+
+test('the home page booking example is the real picker with the salon’s real service, deposit and times', async () => {
+  const home = (await browser().get('/')).text;
+  assert.match(home, /class="kd-art kb"[\s\S]*?<b>Cornrows<\/b><span>1 hr 30 min · ₦6,000<\/span>/);
+  assert.match(home, /class="slot-group"><p class="slot-legend">Morning <span>6 free<\/span>/, '9:00 to 11:30 every 30 min');
+  assert.match(home, /Evening <span>4 free<\/span>/, '4:00 to 5:30pm, the last one ending at 7pm closing');
+  assert.match(home, /Deposit <b>₦1,200<\/b> now on Paystack, ₦4,800 at the shop/, '20% of ₦6,000');
+  assert.doesNotMatch(home, /Sales, last 30 days<\/small><b>₦510,500/);
+  assert.match(home, /<b>₦509,200<\/b>[\s\S]*?<b>38<\/b>[\s\S]*?<b>₦13,400<\/b>/, '509,200 ÷ 38 = 13,400 exactly');
 });

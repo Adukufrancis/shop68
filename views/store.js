@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import { esc, naira, phoneShown, clock, dayLabel, hm, duration, lagos, addDays } from '../lib.js';
-import { page, flash, icon } from './layout.js';
+import { page, flash, icon, V } from './layout.js';
 import { themeCss, palette } from '../themes.js';
 import { isBusiness } from '../plans.js';
+import { hoursStatus } from '../public/hours.js';
 /** A one-time token for a checkout or booking form, so a double tap makes one order. */
 const onceToken = () => crypto.randomBytes(16).toString('base64url');
 
@@ -22,15 +23,8 @@ function storePage({ biz, title, body, preview = false, desc = '', embed = false
 }
 
 /** "Open now · closes 6:00pm" from the hours and the time in Lagos. */
-export function openNow(biz, now = new Date()) {
-  const t = lagos(now), h = biz.hours[t.weekday];
-  if (h && t.minutes >= hm(h.open) && t.minutes < hm(h.close)) return { open: true, text: `Open now · closes ${clock(hm(h.close))}` };
-  for (let i = 0; i < 7; i++) {
-    const d = (t.weekday + i) % 7, x = biz.hours[d];
-    if (x && (i > 0 || t.minutes < hm(x.open))) return { open: false, text: `Closed · opens ${i === 0 ? '' : i === 1 ? 'tomorrow ' : DAYS[d] + ' '}${clock(hm(x.open))}` };
-  }
-  return { open: false, text: 'Closed' };
-}
+/** Open or closed right now, in Lagos time. The same code repaints it in the browser (public/hours.js). */
+export function openNow(biz, now = new Date()) { return hoursStatus(biz.hours, now); }
 
 const cartButton = (biz) => (biz.mode === 'bookings' ? `<a class="btn accent sm" href="/${biz.slug}#book">Book now</a>`
   : `<button class="cart-btn" data-cart-open aria-label="Open cart">${icon('bag')}<span data-cart-count>0</span></button>`);
@@ -146,7 +140,7 @@ function footer(biz, { now = new Date(), methods = [] } = {}) {
     ${biz.whatsapp ? `<p class="addr">${icon('wa', 'ic sm')} ${esc(phoneShown(biz.whatsapp))}</p>` : ''}
   </div>
   <div class="hours-card"><h2>Opening hours</h2><p class="now ${status.open ? 'open' : ''}" data-hours-status="full">${esc(status.text)}</p><script type="application/json" id="store-hours">${JSON.stringify(biz.hours).replace(/</g, '\\u003c')}</script>
-    <table class="hours">${biz.hours.map((h, i) => `<tr class="${i === today ? 'today' : ''}"><th>${DAYS[i]}</th><td>${h ? `${clock(hm(h.open))} – ${clock(hm(h.close))}` : 'Closed'}</td></tr>`).join('')}</table></div>
+    <table class="hours">${biz.hours.map((h, i) => `<tr class="${i === today ? 'today' : ''}"><th>${DAYS[i]}</th><td>${h ? `${clock(hm(h.open))} – ${clock(hm(h.close))}${hm(h.close) <= hm(h.open) ? ' (next day)' : ''}` : 'Closed'}</td></tr>`).join('')}</table><p class="muted small">Times are Lagos time (WAT).</p><script type="module" src="/static/hours-live.js?v=${V}"></script></div>
 </div></section>
 <footer class="sf"><div class="w sf-in">
   <div><b class="sf-name">${esc(biz.name)}</b>${pw ? `<small>${esc(pw)}</small>` : ''}</div>
@@ -238,6 +232,22 @@ export function checkout({ biz, areas, methods, days, today, error, v = {} }) {
   });
 }
 
+/** The grouped time picker (Morning, Afternoon, Evening; start and end of each time). The booking page uses it
+ *  with real radio buttons; the home page shows the same markup, not clickable (live: false). */
+export function slotPicker({ slots, minutes, selected = null, live = true }) {
+  return [['Morning', 0, 720], ['Afternoon', 720, 960], ['Evening', 960, 1440]].map(([label, from, to]) => {
+    const part = slots.filter((m) => m >= from && m < to);
+    if (!part.length) return '';
+    const times = part.map((m) => {
+      const face = `<span><b>${clock(m)}</b><small>to ${clock(m + minutes)}</small></span>`;
+      return live ? `<label><input type="radio" name="t" value="${m}" required ${String(selected) === String(m) ? 'checked' : ''} data-slot="${clock(m)} to ${clock(m + minutes)}">${face}</label>`
+        : `<div class="slot${String(selected) === String(m) ? ' on' : ''}">${face}</div>`;
+    }).join('');
+    return live ? `<fieldset class="slot-group"><legend>${label} <span>${part.length} free</span></legend><div class="slots">${times}</div></fieldset>`
+      : `<div class="slot-group"><p class="slot-legend">${label} <span>${part.length} free</span></p><div class="slots">${times}</div></div>`;
+  }).join('');
+}
+
 export function bookPage({ biz, service, days, day, slots, depositKobo, methods, error, v = {} }) {
   return storePage({
     biz, title: `Book ${service.name} · ${biz.name}`,
@@ -251,10 +261,7 @@ export function bookPage({ biz, service, days, day, slots, depositKobo, methods,
     <input type="hidden" name="s" value="${service.id}"><input type="hidden" name="d" value="${day}">
     <h2>Time on ${dayLabel(day)}</h2>
     <p class="muted small slot-why">${esc(service.name)} takes ${duration(service.minutes)}. Only times that are free for the whole ${duration(service.minutes)} and finish by closing are shown; full or past times are left out.</p>
-    ${slots.length ? `${[['Morning', 0, 720], ['Afternoon', 720, 960], ['Evening', 960, 1440]].map(([label, from, to]) => {
-      const part = slots.filter((m) => m >= from && m < to);
-      return part.length ? `<fieldset class="slot-group"><legend>${label} <span>${part.length} free</span></legend><div class="slots">${part.map((m) => `<label><input type="radio" name="t" value="${m}" required ${String(v.t) === String(m) ? 'checked' : ''} data-slot="${clock(m)} to ${clock(m + service.minutes)}"><span><b>${clock(m)}</b><small>to ${clock(m + service.minutes)}</small></span></label>`).join('')}</div></fieldset>` : '';
-    }).join('')}
+    ${slots.length ? `${slotPicker({ slots, minutes: service.minutes, selected: v.t })}
     <p class="bk-pick" data-pick aria-live="polite" hidden>${esc(service.name)} · ${dayLabel(day)} · <b data-pick-time></b></p>
     <div class="fields">
       <label>Name <input name="name" required maxlength="60" value="${esc(v.name)}" autocomplete="name"></label>

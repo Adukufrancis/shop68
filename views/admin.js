@@ -80,7 +80,7 @@ export function home({ owner, biz, host, stats, days, todo, recent, next = [], s
   const left = steps.filter((s) => !s.done);
   return shell({
     owner, biz, host, msg, err, active: '/admin', title: `Good to see you, ${owner.name.split(' ')[0]}`,
-    body: `${biz.onboarded ? '' : '<section class="card setup"><h2>Finish your 2-minute set-up</h2><p class="muted">Pick a look, add your first item, delivery and payment.</p><p><a class="btn accent" href="/admin/welcome">Continue set-up</a></p></section>'}${left.length && biz.onboarded ? `<section class="card setup"><h2>Finish setting up</h2><p class="muted">${steps.length - left.length} of ${steps.length} done. Pages with photos and payment options get more ${w.sales.toLowerCase()}.</p>
+    body: `${biz.onboarded ? '' : '<section class="card setup"><h2>Finish setting up your store</h2><p class="muted">About five minutes: pick a look, add your first item, delivery and payment.</p><p><a class="btn accent" href="/admin/welcome">Continue set-up</a></p></section>'}${left.length && biz.onboarded ? `<section class="card setup"><h2>Finish setting up</h2><p class="muted">${steps.length - left.length} of ${steps.length} done. Pages with photos and payment options get more ${w.sales.toLowerCase()}.</p>
   <ol class="steps">${steps.map((s) => `<li class="${s.done ? 'done' : ''}"><a href="${s.href}">${esc(s.label)}</a></li>`).join('')}</ol></section>` : ''}
 <div class="cols lead">
   <section class="card attn${todo.length ? ' on' : ''}"><h2>Needs your attention</h2>${todo.length ? `<ul class="todo">${todo.map((t) => `<li><a href="${t.href}">${esc(t.text)}</a></li>`).join('')}</ul>` : '<p class="muted">You are up to date. New orders, bookings and transfers to check will show here.</p>'}</section>

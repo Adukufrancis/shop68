@@ -1,7 +1,8 @@
-import { SHOP, P, O, CUSTOMERS, DASH, HERO_CART, nf as nfx } from './examples.js';
-import { openNow } from './store.js';
+import { SHOP, P, O, CUSTOMERS, DASH, HERO_CART, SALON, nf as nfx } from './examples.js';
+import { openNow, slotPicker } from './store.js';
+import * as L from '../lib.js';
 import { esc, naira } from '../lib.js';
-import { page, flash } from './layout.js';
+import { page, flash, V } from './layout.js';
 import { FREE_FEATURES, PRO_FEATURES, BUSINESS_FEATURES, monthlyKobo, priceFor } from '../plans.js';
 import { THEMES, FONTS } from '../themes.js';
 
@@ -36,6 +37,24 @@ const PREVIEW = ['indigo-two-piece', 'mini-crossbody-bag', 'tie-dye-tote', 'kamp
 const nf = nfx;
 const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const inCart = (k) => HERO_CART.lines.find((l) => l.key === k)?.qty || 0;
+/** The bookings example: the real Glow by Ifeoma service, hours, deposit and free times for the next open day,
+ *  drawn with the same time picker as the real booking page (views/store.js slotPicker). */
+function bookingPreview(now = new Date()) {
+  const today = L.lagos(now).date, days = Array.from({ length: 7 }, (_, i) => L.addDays(today, i + 1));
+  const day = days.find((d) => SALON.hours[L.weekdayOf(d)]) || days[0];
+  const slots = L.freeSlots({ hours: SALON.hours[L.weekdayOf(day)], step: SALON.step, minutes: SALON.service.minutes, capacity: SALON.capacity, taken: [] });
+  const pick = slots.find((m) => m >= 600) ?? slots[0];
+  const svc = SALON.service, dur = L.duration(svc.minutes);
+  return `<div class="kd-art kb" aria-hidden="true">
+      <div class="kb-svc"><b>${svc.name}</b><span>${dur} · ${nf(svc.price)}</span></div>
+      <div class="kb-days">${days.map((d) => { const shut = !SALON.hours[L.weekdayOf(d)]; const [wd, n] = L.dayLabel(d).replace(',', '').split(' '); return `<span class="${d === day ? 'on' : shut ? 'shut' : ''}"><small>${wd}</small>${n}</span>`; }).join('')}</div>
+      <div class="kb-picker">${slotPicker({ slots, minutes: svc.minutes, selected: pick, live: false })}</div>
+      <p class="kb-sum">${svc.name} · ${L.dayLabel(day)} · <b>${L.clock(pick)} to ${L.clock(pick + svc.minutes)}</b></p>
+      <p class="kb-dep">Deposit <b>${nf(SALON.deposit)}</b> now on Paystack, ${nf(svc.price - SALON.deposit)} at the shop.</p>
+      <span class="kb-btn">Pay ${nf(SALON.deposit)} deposit and book</span>
+    </div>`;
+}
+
 const storePreview = () => {
   const open = openNow({ hours: SHOP.hours }, new Date());
   return `<figure class="sp" aria-label="Preview of ${SHOP.name}, one of the Shop68 demo stores">
@@ -50,7 +69,7 @@ const storePreview = () => {
       <span class="sp-row"><span class="sp-price">${nf(p.price)}${p.was ? ` <s>${nf(p.was)}</s>` : ''}</span>${q ? `<span class="sp-step"><i>−</i>${q}<i>+</i></span>` : '<span class="sp-add">Add</span>'}</span></li>`; }).join('')}</ul>
     <div class="sp-bar"><span>${HERO_CART.count} items in cart</span><b>${nf(HERO_CART.sub)}</b><span class="sp-checkout">Checkout</span></div>
   </div>
-  <script type="application/json" id="store-hours">${JSON.stringify(SHOP.hours)}</script>
+  <script type="application/json" id="store-hours">${JSON.stringify(SHOP.hours)}</script><script type="module" src="/static/hours-live.js?v=${V}"></script>
 </figure>`;
 };
 
@@ -304,15 +323,7 @@ export function home(owner, deleted = false) {
       <p>Customers pick a free time, nobody is double-booked, and a deposit stops no-shows.</p>
       <a class="kd-go" href="/demosalon">See Glow by Ifeoma</a>
     </div>
-    <div class="kd-art kb" aria-hidden="true">
-      <div class="kb-svc"><b>Knotless braids (medium)</b><span>4 hr · ₦18,000</span></div>
-      <span class="kb-l">Choose a day</span>
-      <div class="kb-days"><span><small>Mon</small>21</span><span><small>Tue</small>22</span><span class="on"><small>Wed</small>23</span><span><small>Thu</small>24</span><span><small>Fri</small>25</span><span><small>Sat</small>26</span><span class="shut"><small>Sun</small>27</span></div>
-      <span class="kb-l">Time on Wed 23 Dec</span>
-      <div class="kb-slots"><span>9:00am</span><span>10:00am</span><span class="on">11:30am</span><span>1:00pm</span><span>2:30pm</span></div>
-      <p class="kb-dep">A deposit of <b>₦3,600</b> holds your time. You pay it now on Paystack and the rest at the shop.</p>
-      <span class="kb-btn">Pay ₦3,600 deposit and book</span>
-    </div>
+    ${bookingPreview()}
   </article>
 </div></section>
 
@@ -586,32 +597,32 @@ ${sections.map(([h, ...ps]) => `<h2>${h}</h2>${ps.map((p) => (Array.isArray(p) ?
 </main>${foot()}`,
 });
 
-export const terms = () => legal('Terms of Service', '19 December 2026', [
+export const terms = () => legal('Terms of Service', '22 December 2026', [
   ['Who we are', `Shop68 is run by ${esc(legalName())} (“Shop68”, “we”, “us”). Shop68 lets businesses in Nigeria (“store owners”) make an online store where their customers can order, book and pay. These terms are between Shop68 and store owners. By opening a store you agree to them.`],
   ['Your account', 'You must be 18 or older and give true details. Keep your password private: you are responsible for what happens in your account. Tell us at once if you think someone else has used it.'],
   ['Your store and what you sell', 'You are the seller. Your products, services, prices, delivery, refunds and the promises you make to customers are yours, not Shop68\'s. You must have the right to sell what you list and to use the photos and words you upload.',
     'You may not use Shop68 to sell or advertise:', ['anything illegal in Nigeria, including drugs, weapons, and stolen or counterfeit goods', 'adult or sexual services, gambling, or investment and “double your money” schemes', 'medicines that need a prescription, or anything that claims to cure disease', 'anything that deceives customers, such as fake reviews, fake discounts or goods you do not have'],
     'We may hide, pause or close a store that breaks these terms, puts customers at risk or gets serious complaints. Where we can, we will tell you first and give you a chance to fix it.'],
   ['Payments', 'Customers pay you directly: on delivery, by bank transfer to your account, or through your own Paystack account. Shop68 does not hold your customers\' money. Paystack\'s own terms and fees apply to payments made through Paystack. Always confirm a transfer in your bank app before you deliver: screenshots and alerts can be faked.'],
-  ['Plans and billing', `The Free plan costs nothing. Pro is paid in advance for one or twelve months through Paystack, and starts as soon as the payment is confirmed. It does not renew by itself. When it ends, your store moves back to Free: Paystack checkout and the WhatsApp assistant switch off, and you can't add more than the Free limit, but nothing you have already added is deleted. We do not refund time already paid for, unless the law requires it or we have made a mistake. We will give at least 30 days' notice of a price change, and it will not affect time you have already paid for.`],
+  ['Plans and billing', `The Free plan costs nothing. Pro and Business are paid in advance for one or twelve months through Paystack, at the prices on our pricing page, and start as soon as Paystack confirms the payment. Business includes everything in Pro, plus your own domain (switched on by Shop68 support once you point it to us) and no “Made with Shop68” on your store. Plans do not renew by themselves. When one ends, your store moves back to Free: Paystack checkout, deposits, the WhatsApp assistant and your own domain switch off, and you can't add more than the Free limit, but nothing you have already added is deleted. We do not refund time already paid for, unless the law requires it or we have made a mistake. We will give at least 30 days' notice of a price change, and it will not affect time you have already paid for.`],
   ['Refunds and cancellations', 'Customers buy from store owners, not from Shop68, so refunds, returns, cancellations and missed bookings are agreed between the customer and the store. Store owners should say their own policy clearly on their store. A refund of a Paystack payment is made by the store owner from their own Paystack dashboard; a refund of a bank transfer is sent back by the store owner. Shop68 cannot reverse or refund a customer\'s payment to a store.', 'For Shop68 plans, see Plans and billing below.'],
   ['The WhatsApp assistant', 'The assistant writes replies from your store\'s details and the notes you give it. It can make mistakes. You are responsible for the messages sent from your WhatsApp number, for following WhatsApp\'s and Meta\'s rules, and for checking chats it hands to you.'],
   ['Customers\' information', 'You will receive your customers\' names, phone numbers and addresses. Use them only to serve those customers, keep them safe, and follow the Nigeria Data Protection Act 2023. Do not send customers marketing they have not agreed to.'],
   ['Our service', 'We work to keep Shop68 running and safe, but we cannot promise it will never be slow, unavailable or free of errors. We may change features over time. As far as the law allows, Shop68 is not responsible for lost sales, lost profits or indirect losses, and our total responsibility to you is limited to what you paid us in the three months before the problem.'],
-  ['Closing your store', `You can stop using Shop68 at any time. To delete your store and its data, message us on ${contact()}. We may keep records we must keep by law, such as payment records.`],
+  ['Closing your store', `You can stop using Shop68 at any time. To delete your store and account, go to Settings, then Delete account, and confirm with your store link and password. Your store, products, photos, orders, bookings, customers and WhatsApp chats are deleted straight away and can't be recovered. Time left on a paid plan is not refunded. If you can't sign in, message us on ${contact()}.`],
   ['Changes and law', 'We may update these terms. If a change is important we will tell you in your dashboard or by email before it applies. These terms are governed by the laws of the Federal Republic of Nigeria.'],
   ['Contact', `Questions? Message us on ${contact()}.`],
 ]);
 
-export const privacy = () => legal('Privacy Policy', '19 December 2026', [
-  ['Summary', 'We collect what we need to run your store and your customers\' orders, we keep it safe, and we do not sell it. This policy explains what we collect, why, and your rights under the Nigeria Data Protection Act 2023.'],
+export const privacy = () => legal('Privacy Policy', '22 December 2026', [
+  ['Summary', `Shop68 is run by ${esc(legalName())}, which is responsible for the information described here. We collect what we need to run your store and your customers\' orders, we keep it safe, and we do not sell it. This policy explains what we collect, why, and your rights under the Nigeria Data Protection Act 2023.`],
   ['Store owners: what we collect', ['your name, phone number, email address and password (stored only as a scrambled hash we cannot read)', 'your business details, products, photos, prices, opening hours and bank details for transfers', 'your Paystack and WhatsApp keys, stored encrypted', 'records of your Shop68 plan payments', 'basic technical data, such as your internet address, to keep the service secure']],
   ['Customers: what we collect', ['the name, phone number, optional email, delivery address and notes you enter when you order or book', 'what you ordered or booked and how you chose to pay', 'messages you send to a store\'s WhatsApp number, if that store uses the Shop68 assistant'],
     'When you order from a store, that store owner receives your details to serve you. The store owner is responsible for how they use them.'],
   ['Why we use it', ['to show stores, take orders and bookings, and send receipts and alerts', 'to process payments through Paystack and plan payments to Shop68', 'to reset passwords and keep accounts secure', 'to answer support messages', 'to meet legal duties, such as keeping financial records']],
-  ['Who we share it with', 'Only the services we need to run Shop68, under their own security and privacy terms:', ['Paystack, for payments', 'Meta (WhatsApp), for stores that connect the assistant', 'Anthropic, which provides the AI that drafts assistant replies; it receives the store\'s details and the recent messages in that chat', 'our hosting, database and email providers'],
+  ['Who we share it with', 'Only the services we need to run Shop68, under their own security and privacy terms:', ['Paystack, for payments', 'Meta (WhatsApp), for stores that connect the assistant', 'Anthropic, which provides the AI that drafts assistant replies, for stores that switch the assistant on; for each reply it receives the store\'s details (name, address, products, prices, stock, hours, delivery areas, free booking times and the owner’s notes for the assistant) and up to the last 16 messages in that chat, not the customer\'s phone number', 'our hosting, database and email providers'],
     'Some of these providers store data outside Nigeria. We use them only with appropriate safeguards, as the Nigeria Data Protection Act allows. We share information with authorities only when the law requires it.'],
-  ['How long we keep it', 'We keep account and store data while the store is open. When a store is deleted we remove its data within 30 days, except records we must keep by law (for example, payment records, usually for six years).'],
+  ['How long we keep it', 'We keep account and store data while the store is open. When a store owner deletes their store in Settings, the store and its data (products, photos, orders, bookings, customers and WhatsApp chats) are removed from Shop68 straight away. Copies can remain for a short time in our database provider\'s backups until those expire. Paystack keeps its own records of payments made through it, under its own terms.'],
   ['Your rights', `You can ask to see, correct or delete your information, ask us to stop using it, or ask for a copy. Message us on ${contact()}. If you are a customer of a store, you can also contact the store directly. If you are not happy with our answer, you can complain to the Nigeria Data Protection Commission.`],
   ['Cookies', 'We use one cookie to keep store owners logged in. Stores keep your cart on your own device. We do not use advertising cookies.'],
   ['Security', 'We use encrypted connections, scramble passwords, encrypt payment and WhatsApp keys, and limit who can reach our systems. No service is perfectly secure, so if we learn of a breach that affects you, we will tell you and the regulator as the law requires.'],
@@ -644,7 +655,7 @@ ${ways.length ? `<ul class="help-ways">${ways.join('')}</ul>` : '<p class="muted
 <h2>Refunds and cancellations</h2>
 <p>Refunds for orders and bookings are decided and paid by the store. Shop68 cannot reverse a payment made to a store. For Shop68 plans, we do not refund time already paid for unless the law requires it or we made a mistake. The full rules are in our <a href="/terms">terms of service</a>.</p>
 <h2>Your data</h2>
-<p>To see, correct or delete your information, or to delete a store, contact us as above. Our <a href="/privacy">privacy policy</a> explains what we keep and why.</p>
+<p>Store owners can delete their store and account themselves in Settings, then Delete account. To see or correct your information, or if you can't sign in, contact us as above. Our <a href="/privacy">privacy policy</a> explains what we keep and why.</p>
 </main>${foot()}`,
   });
 };

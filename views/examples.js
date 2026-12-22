@@ -50,9 +50,22 @@ export const CUSTOMERS = [
   { name: 'Adaeze Okafor', short: 'Adaeze O.', orders: 2, spent: 54000 },
 ];
 
-/** The example dashboard: last 30 days. Average = sales ÷ orders, rounded to the nearest ₦100. */
-export const DASH = { sales: 510500, orders: 38, customers: 27, newToConfirm: 3, transfersToCheck: 1 };
-DASH.average = Math.round(DASH.sales / DASH.orders / 100) * 100;
+/** The example dashboard: last 30 days. Average = sales ÷ orders exactly (38 × ₦13,400 = ₦509,200), as the real
+ *  dashboard works it out (to the naira). The three customers above are among the 27 and their orders among the 38. */
+export const DASH = { sales: 509200, orders: 38, customers: 27, newToConfirm: 3, transfersToCheck: 1 };
+DASH.average = Math.round(DASH.sales / DASH.orders);
+if (DASH.average * DASH.orders !== DASH.sales) throw new Error('example dashboard figures must divide exactly');
+if (CUSTOMERS.reduce((a, c) => a + c.orders, 0) > DASH.orders || CUSTOMERS.reduce((a, c) => a + c.spent, 0) > DASH.sales) throw new Error('top customers exceed the dashboard totals');
 
 /** The example store's cart in the hero: Adaeze's order before she checks out. */
 export const HERO_CART = O.KQ5C8N;
+
+// ---------------------------------------------------------------- Glow by Ifeoma (the bookings demo)
+const salon = STORES.find((s) => s.slug === 'demosalon');
+const [svcName, svcPrice, svcMinutes] = salon.items.find((i) => i[0] === 'Cornrows');
+/** The booking example on the home page: the salon's real hours, deposit and service, its real slot length (30 min). */
+export const SALON = {
+  name: salon.name, slug: salon.slug, hours: JSON.parse(salon.hoursJ), capacity: salon.capacity, depositPct: salon.deposit,
+  service: { name: svcName, price: svcPrice, minutes: svcMinutes }, step: 30,
+  deposit: Math.round((svcPrice * salon.deposit) / 100),
+};
