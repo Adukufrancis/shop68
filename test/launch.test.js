@@ -838,3 +838,14 @@ test('sign-up confirms the email with a 6-digit code before the dashboard opens 
     assert.equal(mails.length, n);
   } finally { app_.locals.loginCodes = false; }
 });
+
+test('products with several photos can be swiped; each photo animation name appears once on a page', async () => {
+  const shop = (await browser().get('/demofashion')).text;
+  assert.match(shop, /class="pic" data-slider data-tilt><div class="slides" data-slides>/);
+  const names = [...shop.matchAll(/view-transition-name:(item-\d+)/g)].map((m) => m[1]);
+  assert.equal(new Set(names).size, names.length, 'no item animation name twice ("On sale now" copies carry none)');
+  const id = shop.match(/data-slider data-tilt><div class="slides" data-slides><a href="\/demofashion\/i\/(\d+)"/)[1];
+  const page = (await browser().get(`/demofashion/i/${id}`)).text;
+  assert.match(page, /<div data-slider class="stage"><div class="slides" data-slides>/);
+  assert.match(page, /data-slide-to="1" aria-label="Show photo 2 of 2"/);
+});

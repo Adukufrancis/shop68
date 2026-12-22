@@ -81,11 +81,11 @@ function hero(biz, { status, chips }) {
 
 const price = (m) => `<span class="price">${naira(m.price_kobo)}</span>${m.compare_kobo && m.compare_kobo > m.price_kobo ? ` <s class="was">${naira(m.compare_kobo)}</s>` : ''}`;
 
-function card(biz, m, i = 0) {
+function card(biz, m, i = 0, vt = true) {   // vt: this copy carries the photo's page animation (not the duplicate in "On sale now")
   const out = m.stock === 0, off = m.compare_kobo > m.price_kobo ? Math.round((1 - m.price_kobo / m.compare_kobo) * 100) : 0;
   const badge = out ? '<span class="badge">Sold out</span>' : off ? `<span class="badge sale">−${off}%</span>` : m.stock != null && m.stock <= 3 ? `<span class="badge few">Only ${m.stock} left</span>` : '';
   return `<li data-cat="${esc(m.category)}" data-price="${m.price_kobo}" data-i="${i}" data-id="${m.id}" data-name="${esc(m.name.toLowerCase())}" class="${out ? 'out' : ''}">
-  <a href="/${biz.slug}/i/${m.id}" class="pic" data-tilt>${m.photos[0] ? `<img src="/p/${m.photos[0]}" alt="${esc(m.name)}" loading="lazy" style="view-transition-name:item-${m.id};view-transition-class:pic">${m.photos[1] ? `<img class="alt" src="/p/${m.photos[1]}" alt="" loading="lazy">` : ''}` : '<span class="nopic"></span>'}${badge}</a>
+  ${m.photos.length > 1 ? photoSlider(m, `/${biz.slug}/i/${m.id}`, badge, vt) : `<a href="/${biz.slug}/i/${m.id}" class="pic" data-tilt>${m.photos[0] ? `<img src="/p/${m.photos[0]}" alt="${esc(m.name)}" loading="lazy"${vt ? ` style="view-transition-name:item-${m.id};view-transition-class:pic"` : ''}>` : '<span class="nopic"></span>'}${badge}</a>`}
   ${m.category ? `<span class="cat-l">${esc(m.category)}</span>` : ''}
   <a href="/${biz.slug}/i/${m.id}" class="name">${esc(m.name)}</a>
   <div class="row"><div class="pr">${price(m)}</div>${out ? '' : `<div class="buybox" data-buy="${m.id}"><button class="add" data-add="${m.id}" aria-label="Add ${esc(m.name)} to cart">${icon('bag', 'ic sm')}<span>Add</span></button><div class="mini" hidden><button type="button" data-dec="${m.id}" aria-label="One fewer">−</button><span data-q></span><button type="button" data-inc="${m.id}" aria-label="One more">+</button></div></div>`}</div></li>`;
@@ -107,6 +107,20 @@ function servicesList(biz, services) {
   if (!services.length) return '<p class="soon">Services coming soon.</p>';
   return `<ul class="svc">${services.map((s) => `<li>${s.photo_id ? `<img src="/p/${s.photo_id}" alt="" loading="lazy">` : ''}<div class="txt"><b>${esc(s.name)}</b>${s.description ? `<p>${esc(s.description)}</p>` : ''}<span class="muted">${duration(s.minutes)}</span></div><div class="end"><span class="price">${naira(s.price_kobo)}</span><a class="btn accent sm" href="/${biz.slug}/book?s=${s.id}">Book</a></div></li>`).join('')}</ul>`;
 }
+
+/** Photos you swipe through (a product with more than one photo): native scroll-snap, so swiping works with no script;
+ *  public/store.js adds the dots, the arrows on desktop and the thumbnails. link: each photo opens the product (in the shop grid). */
+function slides(m, link = '', vt = true) {
+  const n = m.photos.length;
+  const pics = m.photos.map((p, k) => {
+    const img = `<img src="/p/${p}" alt="${k ? `${esc(m.name)}, photo ${k + 1} of ${n}` : esc(m.name)}" ${k ? 'loading="lazy"' : link ? 'loading="lazy"' : ''} ${k || !vt ? '' : `style="view-transition-name:item-${m.id};view-transition-class:pic"`}>`;
+    return link ? `<a href="${link}" class="slide"${k ? ' tabindex="-1"' : ''}>${img}</a>` : `<div class="slide">${img}</div>`;
+  }).join('');
+  return `<div class="slides" data-slides>${pics}</div>
+  <span class="dots" aria-hidden="true">${m.photos.map((_, k) => `<i${k ? '' : ' class="on"'}></i>`).join('')}</span>
+  <button type="button" class="sl-prev" data-go="-1" aria-label="Previous photo" disabled>‹</button><button type="button" class="sl-next" data-go="1" aria-label="Next photo">›</button>`;
+}
+const photoSlider = (m, link, badge, vt = true) => `<div class="pic" data-slider data-tilt>${slides(m, link, vt)}${badge}</div>`;
 
 const catalogJson = (items) => JSON.stringify(items.map((m) => ({ id: m.id, name: m.name, price: m.price_kobo, stock: m.stock, photo: m.photos[0] || null }))).replace(/</g, '\\u003c');
 
@@ -159,7 +173,7 @@ export function storefront({ biz, services, items, areas, methods = [], preview,
   const deals = items.filter((m) => m.compare_kobo > m.price_kobo && m.stock !== 0);
   const main = biz.mode === 'bookings'
     ? `<section class="sec" id="book"><div class="w"><div class="sec-head"><h2 class="st">Services</h2><p class="muted">${services.length} service${services.length === 1 ? '' : 's'} · pick one to see free times</p></div>${servicesList(biz, services)}</div></section>`
-    : `${deals.length >= 2 && items.length >= 8 ? `<section class="sec deals"><div class="w"><div class="sec-head"><h2 class="st">On sale now</h2></div><ul class="grid rail">${deals.map((m, i) => card(biz, m, i)).join('')}</ul></div></section>` : ''}
+    : `${deals.length >= 2 && items.length >= 8 ? `<section class="sec deals"><div class="w"><div class="sec-head"><h2 class="st">On sale now</h2></div><ul class="grid rail">${deals.map((m, i) => card(biz, m, i, false)).join('')}</ul></div></section>` : ''}
 <section class="sec" id="shop"><div class="w"><div class="sec-head"><h2 class="st">${biz.mode === 'food' ? 'Menu' : 'Shop'}</h2>${items.length ? `<p class="muted">${items.length} ${biz.mode === 'food' ? 'dishes' : 'products'}</p>` : ''}</div>${grid(biz, items)}</div></section>
 ${deliverySec(biz, areas)}`;
   return storePage({
@@ -175,7 +189,8 @@ export function itemPage({ biz, item, items, more, areas = [], methods = [] }) {
     body: `${header(biz)}<main class="w item">
   <p class="crumb"><a href="/${biz.slug}#shop">← ${biz.mode === 'food' ? 'Menu' : 'Shop'}</a></p>
   <div class="item-grid">
-    <div class="gallery">${item.photos.length ? `<img src="/p/${item.photos[0]}" alt="${esc(item.name)}" data-main style="view-transition-name:item-${item.id};view-transition-class:pic">${item.photos.length > 1 ? `<div class="thumbs">${item.photos.map((p, i) => `<button data-show="/p/${p}" aria-label="Photo ${i + 1}" class="${i ? '' : 'on'}"><img src="/p/${p}" alt=""></button>`).join('')}</div>` : ''}` : '<span class="nopic big"></span>'}</div>
+    <div class="gallery">${item.photos.length > 1 ? `<div data-slider class="stage">${slides(item)}</div><div class="thumbs">${item.photos.map((p, i) => `<button type="button" data-slide-to="${i}" aria-label="Show photo ${i + 1} of ${item.photos.length}" class="${i ? '' : 'on'}"><img src="/p/${p}" alt=""></button>`).join('')}</div>`
+      : item.photos.length ? `<img src="/p/${item.photos[0]}" alt="${esc(item.name)}" data-main style="view-transition-name:item-${item.id};view-transition-class:pic">` : '<span class="nopic big"></span>'}</div>
     <div class="buy">
       <h1>${esc(item.name)}</h1><p class="big-price">${price(item)}</p>
       ${item.description ? `<p class="desc">${esc(item.description).replace(/\n/g, '<br>')}</p>` : ''}

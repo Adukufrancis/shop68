@@ -35,11 +35,26 @@ if (gridEl) {
   const open = $('[data-search-open]');
   if (open && sIn) open.addEventListener('click', () => { sIn.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => sIn.focus({ preventScroll: true }), 350); });
 }
-// Product photos
-$$('[data-show]').forEach((b) => b.addEventListener('click', () => {
-  $('[data-main]').src = b.dataset.show;
-  $$('[data-show]').forEach((x) => x.classList.toggle('on', x === b));
-}));
+// Product photos: swipe through them (scroll-snap does the swiping); dots, desktop arrows and thumbnails follow along.
+$$('[data-slider]').forEach((box) => {
+  const track = box.querySelector('[data-slides]'), n = track.children.length;
+  const gallery = box.closest('.gallery'), thumbs = gallery ? [...gallery.querySelectorAll('[data-slide-to]')] : [];
+  const dots = [...box.querySelectorAll('.dots i')], prev = box.querySelector('[data-go="-1"]'), next = box.querySelector('[data-go="1"]');
+  const at = () => Math.max(0, Math.min(n - 1, Math.round(track.scrollLeft / (track.clientWidth || 1))));
+  const paint = () => {
+    const i = at();
+    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    thumbs.forEach((t, k) => { t.classList.toggle('on', k === i); t.setAttribute('aria-current', String(k === i)); });
+    if (prev) prev.disabled = i === 0; if (next) next.disabled = i === n - 1;
+  };
+  const go = (i) => track.scrollTo({ left: i * track.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  let raf = 0;
+  track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }, { passive: true });
+  [prev, next].forEach((b) => b && b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); go(Math.max(0, Math.min(n - 1, at() + Number(b.dataset.go)))); }));
+  thumbs.forEach((t, k) => t.addEventListener('click', () => go(k)));
+  addEventListener('resize', paint);
+  paint();
+});
 // Quantity stepper
 $$('[data-step]').forEach((b) => b.addEventListener('click', () => {
   const i = $('[data-qty]'), max = Number(i.max) || 50;
@@ -57,9 +72,11 @@ const catalog = catEl ? Object.fromEntries(JSON.parse(catEl.textContent).map((p)
 const KEY = `cart:${slug}`;
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
 const save = (c) => { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* private mode */ } };
-let cart = load().filter((l) => !catEl || catalog[l.id]);   // drop things no longer on sale
+const fresh = () => load().filter((l) => !catEl || catalog[l.id]);   // drop things no longer on sale
+let cart = fresh();
 
 function setQty(id, qty) {
+  cart = fresh();   // always start from what is saved, never from an old copy of this page (back button, other tabs)
   const p = catalog[id], max = p && p.stock != null ? p.stock : 99;
   const line = cart.find((l) => l.id === id);
   qty = Math.min(max, qty);
@@ -109,8 +126,24 @@ function render() {
   }
 }
 const drawer = $('#cart');
-const openCart = () => { if (drawer) { drawer.hidden = false; $('[data-cart-close]').focus(); } };
-const closeCart = () => { if (drawer) drawer.hidden = true; };
+// Opening the cart adds a step to the browser history, so a back swipe or the back button closes the cart
+// instead of leaving the page.
+const openCart = () => {
+  if (!drawer || !drawer.hidden) return;
+  drawer.hidden = false; $('[data-cart-close]').focus();
+  try { history.pushState({ s68cart: 1 }, ''); } catch { /* fine without it */ }
+};
+const closeCart = (fromHistory) => {
+  if (!drawer || drawer.hidden) return;
+  drawer.hidden = true;
+  if (!fromHistory && history.state && history.state.s68cart) history.back();
+};
+addEventListener('popstate', () => closeCart(true));
+// Coming back to this page (back swipe, another tab): show the cart as it really is now.
+const refresh = () => { cart = fresh(); render(); };
+addEventListener('pageshow', (e) => { if (e.persisted) { if (drawer) drawer.hidden = true; refresh(); } });
+addEventListener('storage', (e) => { if (e.key === KEY) refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 document.addEventListener('click', (e) => {
   const add = e.target.closest('[data-add]');
   if (add) {
