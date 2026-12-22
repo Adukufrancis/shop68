@@ -353,3 +353,52 @@ input[type=radio] { width: auto; display: inline; margin: 0; accent-color: var(-
 .sl-prev:focus-visible, .sl-next:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (pointer: coarse) { .sl-prev, .sl-next { display: none; } }
 @media (prefers-reduced-motion: reduce) { .dots i { transition: none; } }
+
+/* ---- Clothing rail (Business layout): a light studio wall whatever the theme, garments on hooks. */
+.hang-sec { background: #f2f0eb; color: #16181d; padding: 40px 0 28px; overflow: hidden; }
+.hang { position: relative; max-width: 1280px; margin: 0 auto; }
+.hang-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 clamp(16px, 4vw, 40px) 8px; }
+.hang-kicker { margin: 0; font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; }
+.hang-hint { margin: 0; font-size: .82rem; color: #5d616c; }
+.hang-stage { position: relative; }
+.hang-bar { position: absolute; left: 0; right: 0; top: 34px; height: 6px; border-radius: 3px; background: linear-gradient(#c9ccd2, #9aa0a9); box-shadow: 0 2px 3px rgba(0, 0, 0, .12); }
+.hang-track { list-style: none; margin: 0; padding: 0 clamp(16px, 4vw, 40px) 18px; display: flex; gap: clamp(6px, 1.4vw, 18px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+.hang-track::-webkit-scrollbar { display: none; }
+.hang-track li { flex: 0 0 auto; scroll-snap-align: center; }
+.garment { position: relative; display: block; width: clamp(128px, 15vw, 200px); padding: 30px 0 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 37px; animation: hang-idle 6s ease-in-out var(--d, 0s) infinite; }
+.garment .hook { position: absolute; left: 50%; top: 22px; width: 18px; height: 22px; margin-left: -9px; border: 2.5px solid #8a8f98; border-bottom: 0; border-radius: 10px 10px 0 0; }
+.garment .hook::after { content: ''; position: absolute; left: 50%; top: 18px; width: 2px; height: 12px; margin-left: -1px; background: #8a8f98; }
+.garment img { display: block; width: 100%; aspect-ratio: 4/5; object-fit: contain; object-position: 50% 0; margin-top: 14px; mix-blend-mode: multiply; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .10)); transition: transform .3s; }
+.garment .tag { position: absolute; top: 46px; right: 4px; z-index: 1; padding: 3px 7px; border-radius: 4px; background: #fff; border: 1px solid #ddd9cf; font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #16181d; transform: rotate(6deg); }
+.garment:hover, .garment:focus-visible { animation: hang-sway 1.4s ease-in-out; }
+.garment:hover img { transform: translateY(-3px); }
+.garment:focus-visible { outline: 3px solid var(--accent, #e2571a); outline-offset: 4px; border-radius: 8px; }
+.garment.out img { opacity: .45; filter: grayscale(.8); }
+@keyframes hang-idle { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(.6deg); } }
+@keyframes hang-sway { 0% { transform: rotate(0); } 25% { transform: rotate(-3.5deg); } 55% { transform: rotate(2.2deg); } 80% { transform: rotate(-.8deg); } 100% { transform: rotate(0); } }
+.hang-nav { position: absolute; top: 50%; z-index: 2; width: 42px; height: 42px; border-radius: 50%; border: 1px solid #ddd9cf; background: #fff; color: #16181d; font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, .08); }
+.hang-nav.prev { left: 10px; } .hang-nav.next { right: 10px; }
+.hang-nav:disabled { opacity: 0; pointer-events: none; }
+@media (pointer: coarse) { .hang-nav { display: none; } }
+.hang.open { min-height: min(620px, 86vh); }
+.hang.open .hang-stage { opacity: .18; filter: blur(2px); transition: opacity .3s, filter .3s; pointer-events: none; }
+.hang-detail { position: absolute; inset: 40px clamp(12px, 3vw, 40px) 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(16px, 4vw, 56px); align-items: center; }
+.hang-detail[hidden] { display: none; }
+.hd-pic img { display: block; width: 100%; max-height: min(54vh, 480px); object-fit: contain; mix-blend-mode: multiply; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .14)); }
+.hd-info { max-width: 400px; }
+.hd-cat { margin: 0 0 6px; font-size: .8rem; color: #5d616c; }
+.hd-info h3 { margin: 0 0 8px; font-size: clamp(1.4rem, 2.6vw, 2rem); letter-spacing: -.02em; line-height: 1.1; }
+.hd-price { margin: 0 0 12px; font-size: 1.1rem; } .hd-price s { color: #8a8f98; font-size: .9rem; }
+.hd-desc { margin: 0 0 10px; color: #3d414b; line-height: 1.5; font-size: .95rem; }
+.hd-few { margin: 0 0 12px; color: #b4410f; font-weight: 600; font-size: .9rem; } .hd-few:empty { display: none; }
+.hd-act { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.hd-act .btn { min-height: 46px; padding: 0 22px; }
+.hd-more { color: #16181d; font-weight: 600; }
+.hang-detail .x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #ddd9cf; background: #fff; color: #16181d; font-size: 24px; cursor: pointer; }
+@media (max-width: 700px) {
+  .hang-detail { grid-template-columns: 1fr; align-content: start; inset: 36px 14px 0; gap: 10px; }
+  .hd-pic img { max-height: 34vh; margin: 0 auto; }
+  .hang.open { min-height: 640px; }
+  .hang-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .garment, .garment:hover, .garment:focus-visible { animation: none; } .garment img, .hang.open .hang-stage { transition: none; } }

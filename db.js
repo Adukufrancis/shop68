@@ -228,5 +228,6 @@ CREATE TABLE IF NOT EXISTS trusted_devices (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS trusted_devices_owner ON trusted_devices (owner_id);
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS showcase TEXT NOT NULL DEFAULT 'grid';   -- Business plan shop layouts: 'grid' or 'rail' (clothing rail)
 ALTER TABLE login_codes ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'login';   -- 'login', or 'verify' (confirming the email at sign-up)
 `;

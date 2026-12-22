@@ -258,6 +258,9 @@ export function store({ owner, biz, host, msg, err }) {
       <label>Big heading <input name="headline" value="${esc(biz.headline)}" maxlength="60" placeholder="${esc(biz.name)}" data-live="headline"><small>Leave empty to use your business name.</small></label>
       <label>Line under it <input name="tagline" value="${esc(biz.tagline)}" maxlength="120" data-live="tagline"></label>
     </div></section>
+  ${biz.mode === 'products' ? `<section class="card"><h2>Shop layout</h2><p class="muted small">How your products are shown on your store page.${isBusiness(biz) ? '' : ' Special layouts are part of the Business plan.'}</p>
+    <div class="seg">${[['grid', 'Grid'], ['rail', 'Clothing rail']].map(([k, l]) => `<label><input type="radio" name="showcase" value="${k}" ${(biz.showcase || 'grid') === k ? 'checked' : ''} ${k !== 'grid' && !isBusiness(biz) ? 'disabled' : ''}><span>${l}${k !== 'grid' && !isBusiness(biz) ? ' · Business' : ''}</span></label>`).join('')}</div>
+    <p class="muted small mt">Clothing rail: your products hang on a rail customers scroll through; tapping one swings it out with its price and Add to cart. Looks best with photos on a plain white background, or cut-out photos (on iPhone: press and hold the item in a photo, then Share or Copy).${isBusiness(biz) ? '' : ' <a href="/admin/plan">See plans</a>'}</p></section>` : ''}
   <div class="save-bar sticky"><button class="btn">Save and publish</button><span class="muted small" data-dirty hidden>Unsaved changes</span></div>
 </div>
 <div class="preview"><div class="device"><div class="dbar"><span>${esc(host.replace(/^https?:\/\//, ''))}/${esc(biz.slug)}</span><div class="dsize"><button type="button" data-size="phone" class="on">Phone</button><button type="button" data-size="desk">Desktop</button></div></div>

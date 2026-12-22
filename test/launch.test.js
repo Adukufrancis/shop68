@@ -849,3 +849,32 @@ test('products with several photos can be swiped; each photo animation name appe
   assert.match(page, /<div data-slider class="stage"><div class="slides" data-slides>/);
   assert.match(page, /data-slide-to="1" aria-label="Show photo 2 of 2"/);
 });
+
+test('clothing rail: a Business layout the owner picks; other plans keep the grid and cannot switch it on', async () => {
+  const o = await signup('08039120660', 'railshop', { email: 'rail660@example.com' });
+  for (let i = 0; i < 3; i++) {
+    const r = await o.post('/admin/catalog/new', { name: `Hoodie ${i}`, price: '18000', available: 'on' });
+    const id = Number(r.location.match(/\/(\d+)\?/)[1]);
+    const ph = await db.one("INSERT INTO photos (business_id, mime, data) SELECT id, 'image/png', '\\x89504e470d0a1a0a'::bytea FROM businesses WHERE slug = 'railshop' RETURNING id");
+    await db.q('UPDATE items SET photos = $2 WHERE id = $1', [id, [ph.id]]);
+  }
+  const save = () => o.post('/admin/store', { theme: 'adire', hero: 'photo', showcase: 'rail' });
+  // Free: the choice is refused, the store keeps the grid.
+  await save();
+  assert.equal((await db.one("SELECT showcase FROM businesses WHERE slug = 'railshop'")).showcase, 'grid');
+  assert.match((await o.get('/admin/store')).text, /value="rail"[^>]*disabled/);
+  // Business: saved, and the store shows the rail above the full grid.
+  await db.q("UPDATE businesses SET plan = 'business', plan_until = now() + interval '30 days' WHERE slug = 'railshop'");
+  await save();
+  assert.equal((await db.one("SELECT showcase FROM businesses WHERE slug = 'railshop'")).showcase, 'rail');
+  let page = (await browser().get('/railshop')).text;
+  assert.match(page, /<section class="hang-sec" id="collection"/);
+  assert.equal((page.match(/data-garment="/g) || []).length, 3);
+  assert.match(page, /<h2 class="st">All products<\/h2>/);
+  const names = [...page.matchAll(/view-transition-name:(item-\d+)/g)].map((m) => m[1]);
+  assert.equal(new Set(names).size, names.length, 'each photo animation name once');
+  // The plan ends: back to the grid by itself, no rail shown.
+  await db.q("UPDATE businesses SET plan_until = now() - interval '1 day' WHERE slug = 'railshop'");
+  page = (await browser().get('/railshop')).text;
+  assert.doesNotMatch(page, /hang-sec/);
+});

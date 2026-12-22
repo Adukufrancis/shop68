@@ -91,7 +91,7 @@ function card(biz, m, i = 0, vt = true) {   // vt: this copy carries the photo's
   <div class="row"><div class="pr">${price(m)}</div>${out ? '' : `<div class="buybox" data-buy="${m.id}"><button class="add" data-add="${m.id}" aria-label="Add ${esc(m.name)} to cart">${icon('bag', 'ic sm')}<span>Add</span></button><div class="mini" hidden><button type="button" data-dec="${m.id}" aria-label="One fewer">−</button><span data-q></span><button type="button" data-inc="${m.id}" aria-label="One more">+</button></div></div>`}</div></li>`;
 }
 
-function grid(biz, items, { tools = true } = {}) {
+function grid(biz, items, { tools = true, vt = true } = {}) {
   if (!items.length) return `<p class="soon">${biz.mode === 'food' ? 'The menu' : 'Products'} coming soon.</p>`;
   const cats = [...new Set(items.map((i) => i.category).filter(Boolean))];
   const count = (c) => items.filter((i) => i.category === c).length;
@@ -100,7 +100,7 @@ function grid(biz, items, { tools = true } = {}) {
   <div class="find"><label class="search">${icon('search', 'ic sm')}<input type="search" placeholder="Search ${biz.mode === 'food' ? 'the menu' : 'products'}" aria-label="Search" data-search></label>
   <select data-sort aria-label="Sort"><option value="">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="new">Newest</option></select></div>
 </div>` : '';
-  return `${bar}<ul class="grid" data-grid>${items.map((m, i) => card(biz, m, i)).join('')}</ul><p class="none" data-none hidden>Nothing matches. Try another word.</p>`;
+  return `${bar}<ul class="grid" data-grid>${items.map((m, i) => card(biz, m, i, vt)).join('')}</ul><p class="none" data-none hidden>Nothing matches. Try another word.</p>`;
 }
 
 function servicesList(biz, services) {
@@ -166,6 +166,33 @@ function footer(biz, { now = new Date(), methods = [] } = {}) {
 /** On phones: a bar at the bottom with the cart total, once something is in the cart. */
 const cartBar = () => `<button class="cart-bar" data-cart-open data-cart-bar hidden><span>${icon('bag', 'ic sm')} View cart <i data-cart-count>0</i></span><b data-cart-total>₦0</b></button>`;
 
+// ---------------------------------------------------------------- clothing rail (Business plan layout)
+/** Products hang on a rail; tapping one swings it out into a panel with its price and Add to cart.
+ *  Uses each product's first photo; white backgrounds melt into the backdrop (multiply), cut-out PNGs look best. */
+export const railOn = (biz, items) => biz.mode === 'products' && biz.showcase === 'rail' && isBusiness(biz) && items.filter((m) => m.photos[0]).length >= 3;
+function clothingRail(biz, items) {
+  const hung = items.filter((m) => m.photos[0]).slice(0, 30);
+  const data = hung.map((m) => ({ id: m.id, name: m.name, cat: m.category || '', price: naira(m.price_kobo), was: m.compare_kobo > m.price_kobo ? naira(m.compare_kobo) : '',
+    desc: String(m.description || '').slice(0, 220), few: m.stock != null && m.stock > 0 && m.stock <= 5 ? m.stock : null, out: m.stock === 0, photo: m.photos[0], href: `/${biz.slug}/i/${m.id}` }));
+  return `<section class="hang-sec" id="collection" aria-label="Collection"><div class="hang" data-hang>
+  <div class="hang-head"><p class="hang-kicker">The collection</p><p class="hang-hint">Scroll the rail · tap a piece to see it</p></div>
+  <div class="hang-stage">
+    <div class="hang-bar" aria-hidden="true"></div>
+    <ul class="hang-track" data-hang-track>${hung.map((m, i) => `<li style="--d:${(i % 5) * 0.4}s"><button type="button" class="garment${m.stock === 0 ? ' out' : ''}" data-garment="${i}" aria-label="${esc(m.name)}, ${naira(m.price_kobo)}${m.stock === 0 ? ', sold out' : ''}">
+      <span class="hook" aria-hidden="true"></span><span class="tag" aria-hidden="true">${naira(m.price_kobo)}</span>
+      <img src="/p/${m.photos[0]}" alt="" loading="${i < 6 ? 'eager' : 'lazy'}" decoding="async" style="view-transition-name:item-${m.id};view-transition-class:pic"></button></li>`).join('')}</ul>
+    <button type="button" class="hang-nav prev" data-hang-go="-1" aria-label="Scroll the rail left">‹</button><button type="button" class="hang-nav next" data-hang-go="1" aria-label="Scroll the rail right">›</button>
+  </div>
+  <div class="hang-detail" data-hang-detail hidden role="dialog" aria-label="Product">
+    <button type="button" class="x" data-hang-close aria-label="Back to the rail">×</button>
+    <div class="hd-pic"><img alt="" data-hd-img></div>
+    <div class="hd-info"><p class="hd-cat" data-hd-cat></p><h3 data-hd-name></h3><p class="hd-price"><b data-hd-price></b> <s data-hd-was></s></p>
+      <p class="hd-desc" data-hd-desc></p><p class="hd-few" data-hd-few></p>
+      <div class="hd-act"><button type="button" class="btn accent" data-hd-add>Add to cart</button><a class="hd-more" data-hd-link href="#">Full details</a></div></div>
+  </div>
+</div><script type="application/json" id="hang-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script></section>`;
+}
+
 export function storefront({ biz, services, items, areas, methods = [], preview, now, embed = false }) {
   const status = openNow(biz, now), chips = [];
   if (biz.mode === 'bookings' && services.length) chips.push(`From ${naira(Math.min(...services.map((s) => s.price_kobo)))}`);
@@ -174,7 +201,7 @@ export function storefront({ biz, services, items, areas, methods = [], preview,
   const main = biz.mode === 'bookings'
     ? `<section class="sec" id="book"><div class="w"><div class="sec-head"><h2 class="st">Services</h2><p class="muted">${services.length} service${services.length === 1 ? '' : 's'} · pick one to see free times</p></div>${servicesList(biz, services)}</div></section>`
     : `${deals.length >= 2 && items.length >= 8 ? `<section class="sec deals"><div class="w"><div class="sec-head"><h2 class="st">On sale now</h2></div><ul class="grid rail">${deals.map((m, i) => card(biz, m, i, false)).join('')}</ul></div></section>` : ''}
-<section class="sec" id="shop"><div class="w"><div class="sec-head"><h2 class="st">${biz.mode === 'food' ? 'Menu' : 'Shop'}</h2>${items.length ? `<p class="muted">${items.length} ${biz.mode === 'food' ? 'dishes' : 'products'}</p>` : ''}</div>${grid(biz, items)}</div></section>
+${railOn(biz, items) ? clothingRail(biz, items) : ''}<section class="sec" id="shop"><div class="w"><div class="sec-head"><h2 class="st">${railOn(biz, items) ? 'All products' : biz.mode === 'food' ? 'Menu' : 'Shop'}</h2>${items.length ? `<p class="muted">${items.length} ${biz.mode === 'food' ? 'dishes' : 'products'}</p>` : ''}</div>${grid(biz, items, { vt: !railOn(biz, items) })}</div></section>
 ${deliverySec(biz, areas)}`;
   return storePage({
     biz, preview, embed, title: biz.name, desc: biz.tagline,

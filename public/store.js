@@ -211,3 +211,49 @@ document.querySelectorAll('[data-checkout-form], [data-once-form]').forEach((f) 
   document.querySelectorAll('[data-slot]').forEach((r) => r.addEventListener('change', show));
   show();
 })();
+
+// Clothing rail (Business layout): scroll the rail; tapping a piece swings it out into a panel with Add to cart.
+(() => {
+  const box = document.querySelector('[data-hang]'), dataEl = document.getElementById('hang-data');
+  if (!box || !dataEl) return;
+  let data = []; try { data = JSON.parse(dataEl.textContent); } catch { return; }
+  const track = box.querySelector('[data-hang-track]'), panel = box.querySelector('[data-hang-detail]');
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const q = (s) => panel.querySelector(s);
+  const prev = box.querySelector('[data-hang-go="-1"]'), next = box.querySelector('[data-hang-go="1"]');
+  const arrows = () => { prev.disabled = track.scrollLeft < 8; next.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - 8; };
+  box.querySelectorAll('[data-hang-go]').forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.hangGo) * track.clientWidth * 0.8, behavior: reduce() ? 'auto' : 'smooth' })));
+  track.addEventListener('scroll', arrows, { passive: true }); addEventListener('resize', arrows); arrows();
+  let from = null;
+  const open = (btn) => {
+    const m = data[Number(btn.dataset.garment)]; if (!m) return;
+    from = btn;
+    q('[data-hd-img]').src = `/p/${m.photo}`; q('[data-hd-img]').alt = m.name;
+    q('[data-hd-cat]').textContent = m.cat; q('[data-hd-name]').textContent = m.name;
+    q('[data-hd-price]').textContent = m.price; q('[data-hd-was]').textContent = m.was;
+    q('[data-hd-desc]').textContent = m.desc; q('[data-hd-few]').textContent = m.out ? 'Sold out' : m.few ? `Only ${m.few} left` : '';
+    const add = q('[data-hd-add]'); add.dataset.add = m.id; add.disabled = m.out; add.textContent = m.out ? 'Sold out' : 'Add to cart';
+    q('[data-hd-link]').href = m.href;
+    panel.hidden = false; box.classList.add('open');
+    const big = q('[data-hd-img]'), small = btn.querySelector('img');
+    if (!reduce() && big.animate) {
+      const go = () => {   // the garment flies from the rail to the panel
+        const a = small.getBoundingClientRect(), b = big.getBoundingClientRect();
+        if (!a.width || !b.width) return;
+        big.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}) rotate(-4deg)`, transformOrigin: '0 0' },
+          { transform: 'none', transformOrigin: '0 0' }], { duration: 520, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+        q('.hd-info').animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 120, easing: 'ease-out', fill: 'backwards' });
+      };
+      big.complete ? go() : big.addEventListener('load', go, { once: true });
+    }
+    q('[data-hang-close]').focus({ preventScroll: true });
+  };
+  const close = () => {
+    if (panel.hidden) return;
+    panel.hidden = true; box.classList.remove('open');
+    if (from) from.focus({ preventScroll: true });
+  };
+  track.addEventListener('click', (e) => { const b = e.target.closest('[data-garment]'); if (b) open(b); });
+  q('[data-hang-close]').addEventListener('click', close);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden && document.getElementById('cart')?.hidden !== false) close(); });
+})();

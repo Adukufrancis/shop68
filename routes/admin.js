@@ -249,6 +249,8 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
       req.biz.id, theme, own('c_bg', t.bg), own('c_ink', t.ink), own('c_accent', t.accent),
       FONTS[v.font] && v.font !== t.font ? v.font : '', ['photo', 'split', 'type'].includes(v.hero) ? v.hero : 'photo',
       L.clip(v.headline, 60), L.clip(v.tagline, 120)]);
+    // Shop layout: special layouts are for Business stores selling products; anything else stays the grid.
+    await db.q('UPDATE businesses SET showcase = $2 WHERE id = $1', [req.biz.id, v.showcase === 'rail' && req.biz.mode === 'products' && isBusiness(req.biz, now()) ? 'rail' : 'grid']);
     go(res, '/admin/store', 'Published. Your store has the new look.');
   }));
 
