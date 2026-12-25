@@ -16,7 +16,7 @@ function contact() {
 }
 const foot = () => `<footer class="foot"><div class="w">
   <div class="ft-top">
-    <div class="ft-brand"><a href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg?v=2" alt="Shop68" width="129" height="34"></a>
+    <div class="ft-brand"><a href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-wordmark-light.svg?v=4" alt="Shop68" width="139" height="40"></a><span class="tagline">Shop smarter. Live better.</span>
       <p>One link for your business: sell products, take food orders and bookings, and get paid by Paystack, transfer or on delivery.</p></div>
     <nav aria-label="Platform"><b>Platform</b><a href="/#features">Features</a><a href="/themes">Themes</a><a href="/#pricing">Pricing</a><a href="/#demos">Demo stores</a></nav>
     <nav aria-label="Business types"><b>Business types</b><a href="/#kind-products">Products</a><a href="/#kind-food">Food</a><a href="/#kind-bookings">Bookings</a></nav>
@@ -26,7 +26,7 @@ const foot = () => `<footer class="foot"><div class="w">
   <div class="ft-end"><span>© ${new Date().getFullYear()} ${esc(legalName())}</span><span>Made for businesses in Nigeria</span></div>
 </div></footer>`;
 
-const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-horizontal-reversed.svg?v=2" alt="Shop68" width="129" height="34"></a><nav>${owner
+const top = (owner) => `<header class="top"><div class="w top-in"><a class="brand" href="/" aria-label="Shop68 home"><img src="/static/brand/shop68-wordmark-light.svg?v=4" alt="Shop68" width="132" height="38"></a><nav>${owner
   ? '<a class="btn accent sm" href="/admin">Your store</a>'
   : '<a class="hide-s" href="/#demos">Demos</a><a class="hide-s" href="/themes">Themes</a><a class="hide-s" href="/#pricing">Pricing</a><a class="hide-xs" href="/login">Log in</a><a class="btn accent sm" href="/signup">Start your store</a><details class="mnav"><summary aria-label="More pages">Menu</summary><div><a href="/#demos">Demo stores</a><a href="/themes">Themes</a><a href="/#pricing">Pricing</a><a href="/#faq">Questions</a><a class="mn-login" href="/login">Log in</a></div></details>'}</nav></div></header>`;
 
@@ -499,7 +499,7 @@ function auth({ title, side = 'login', body }) {
     title: `${title} · Shop68`, css: ['site'], bodyClass: 'auth-pg',
     body: `<div class="auth">
   <aside class="auth-side" aria-hidden="true">
-    <a class="brand" href="/"><img src="/static/brand/shop68-horizontal-reversed.svg?v=2" alt="" width="129" height="34"></a>
+    <a class="brand" href="/"><img src="/static/brand/shop68-wordmark-light.svg?v=4" alt="" width="166" height="48"></a><span class="tagline">Shop smarter. Live better.</span>
     <div class="as-copy"><h2>${sides.h}</h2><p>${sides.p}</p></div>
     <div class="as-feed">
       <div class="as-note n1"><span class="as-ic ok">₦</span><div><b>New order · ₦41,500</b><small>Paid with Paystack · Adire House</small></div></div>
@@ -509,8 +509,8 @@ function auth({ title, side = 'login', body }) {
     </div>
     <ul class="as-points"><li>Paystack, transfer or pay on delivery</li><li>Delivery fees by area</li><li>Runs on your phone</li></ul>
   </aside>
-  <main class="auth-main">
-    <a class="brand auth-mobile-brand" href="/"><img src="/static/brand/shop68-horizontal.svg?v=2" alt="Shop68" width="129" height="34"></a>
+  <main id="main" tabindex="-1" class="auth-main">
+    <a class="brand auth-mobile-brand" href="/"><img src="/static/brand/shop68-wordmark-dark.svg?v=4" alt="Shop68" width="132" height="38"></a>
     <div class="auth-card">${body}</div>
     <p class="auth-foot"><a href="/">Home</a><a href="/#pricing">Pricing</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></p>
   </main>
@@ -590,7 +590,7 @@ ${flash(note)}${flash(error, 'err')}
   });
 }
 
-export const notFound = () => page({ title: 'Not found · Shop68', css: ['site'], body: `${top(null)}<main class="w narrow form-page"><h1>That page isn't here</h1><p>Check the link, or <a href="/">go to Shop68</a>.</p></main>` });
+export const notFound = () => page({ title: 'Not found · Shop68', css: ['site'], body: `${top(null)}<main id="main" tabindex="-1" class="w narrow form-page"><h1>That page isn't here</h1><p>Check the link, or <a href="/">go to Shop68</a>.</p></main>` });
 
 // ---------------------------------------------------------------- forgotten password
 const formPage = (title, inner) => auth({ title, side: 'reset', body: inner });
@@ -627,7 +627,7 @@ export const resetLink = ({ token, error, gone }) => formPage('New password', go
 // A plain-language starting point. Have a Nigerian lawyer review both pages before you rely on them.
 const legal = (title, updated, sections) => page({
   title: `${title} · Shop68`, css: ['site'], desc: `${title} for Shop68 store owners and their customers.`,
-  body: `${top(null)}<main class="w legal"><h1>${title}</h1><p class="muted">Last updated ${updated}</p>
+  body: `${top(null)}<main id="main" tabindex="-1" class="w legal"><h1>${title}</h1><p class="muted">Last updated ${updated}</p>
 ${sections.map(([h, ...ps]) => `<h2>${h}</h2>${ps.map((p) => (Array.isArray(p) ? `<ul>${p.map((li) => `<li>${li}</li>`).join('')}</ul>` : `<p>${p}</p>`)).join('')}`).join('\n')}
 </main>${foot()}`,
 });
@@ -671,7 +671,7 @@ export const help = () => {
   const ways = [wa && `<li><a class="btn accent" href="https://wa.me/${wa}">Message us on WhatsApp</a></li>`, em && `<li><a class="btn line" href="mailto:${esc(em)}">Email ${esc(em)}</a></li>`].filter(Boolean);
   return page({
     title: 'Help and contact · Shop68', css: ['site'], desc: 'How to reach Shop68, and who to contact about an order, a booking, a payment or a refund.',
-    body: `${top(null)}<main class="w legal help">
+    body: `${top(null)}<main id="main" tabindex="-1" class="w legal help">
 <h1>Help and contact</h1>
 <p class="lead-d">Shop68 runs the online stores. Each store is run by its own business. Who to contact depends on what you need.</p>
 <h2>Store owners</h2>
@@ -700,7 +700,7 @@ const SAMPLE = { adire: 'demofashion', chalk: 'demofashion', oxblood: 'demosalon
 export function themes() {
   return page({
     title: 'Themes · Shop68', css: ['site'], js: ['site'], desc: 'Five store themes made for Nigerian businesses. See each one on a real store.',
-    body: `${top(null)}<main class="themes-pg"><div class="w">
+    body: `${top(null)}<main id="main" tabindex="-1" class="themes-pg"><div class="w">
   <h1>Pick a look. Make it yours.</h1>
   <p class="lead-d">Every theme works for products, food and bookings, on phones first. Change the colours, the heading font and the top of the page after you sign up, and see it change as you edit.</p>
   <section class="tp" data-tp>

@@ -91,7 +91,7 @@ open the dashboard (they can correct a wrong address on that page). Without `RES
 the password alone signs in, so nobody is locked out while email isn't working.
 
 **Data and photos.** Everything, including uploaded photos (table `photos`), is in the Neon Postgres database, not on
-Render's disk, so redeploys and restarts lose nothing. Photos are shrunk in the browser and capped at 2 MB each. Neon's
+Render's disk, so redeploys and restarts lose nothing. Photos are shrunk in the browser (cut-outs keep their see-through background) and capped at 4 MB each. Neon's
 free plan has a small storage limit and a short restore window: upgrade Neon before you have many stores, and know how to
 restore (Neon → Branches → Restore to a point in time). Take a manual backup before risky changes:
 `pg_dump "$DATABASE_URL" -Fc -f shop68-YYYY-MM-DD.dump` (restore with `pg_restore -d "$DATABASE_URL" --clean file.dump` into a new Neon branch first).

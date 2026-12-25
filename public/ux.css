@@ -1,0 +1,42 @@
+/* Shared on every Shop68 page: skip link, back to top, show-password buttons, copy buttons, print styles. */
+.skip { position: absolute; left: 12px; top: -60px; z-index: 1000; padding: 10px 16px; border-radius: 10px; background: #121212; color: #fff; font-weight: 700; text-decoration: none; }
+.skip:focus { top: 12px; outline: 3px solid #ff6a00; outline-offset: 2px; }
+main:focus { outline: none; }
+
+.to-top { position: fixed; right: 16px; bottom: 16px; z-index: 45; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); background: #fff; color: #121212; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); cursor: pointer; display: grid; place-items: center; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .2s, transform .2s; }
+.to-top.show { opacity: 1; transform: none; pointer-events: auto; }
+.to-top svg { width: 18px; height: 18px; }
+.to-top:focus-visible { outline: 3px solid #ff6a00; outline-offset: 2px; }
+body.has-cart-bar .to-top, body.has-cart-bar .wa-float { bottom: 84px; }
+
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 70px !important; width: 100%; }
+.pw-wrap .reveal { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: .85rem; font-weight: 700; opacity: .75; cursor: pointer; }
+.pw-wrap .reveal:hover { opacity: 1; } .pw-wrap .reveal:focus-visible { outline: 2px solid #ff6a00; opacity: 1; }
+
+.copy-btn { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 4px 10px; min-height: 32px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: .8rem; font-weight: 700; opacity: .8; cursor: pointer; vertical-align: middle; }
+.copy-btn:hover { opacity: 1; } .copy-btn.done { opacity: 1; }
+
+.upbar { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: rgba(0, 0, 0, .1); overflow: hidden; }
+.upbar i { display: block; height: 100%; width: 0; background: #ff6a00; transition: width .15s; }
+
+@media (prefers-reduced-motion: reduce) { .to-top { transition: none; } .upbar i { transition: none; } }
+
+/* Print: receipts, orders and legal pages print as clean black-on-white pages. */
+@media print {
+  @page { margin: 16mm; }
+  html, body { background: #fff !important; color: #000 !important; }
+  body * { color: #000 !important; background: transparent !important; box-shadow: none !important; text-shadow: none !important; }
+  .skip, .to-top, .wa-float, header, nav, footer, aside, .bar, .drawer, .cart-bar, .btn, button, form, .no-print, .hang-sec, .deals { display: none !important; }
+  main, .content, .w { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  a { text-decoration: none; }
+  .legal a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; }
+  img { max-width: 120px !important; }
+  table, li, section { break-inside: avoid; }
+}
+
+/* Spinner on a button while its form is sending */
+.ux-busy { position: relative; color: transparent !important; pointer-events: none; }
+.ux-busy::after { content: ''; position: absolute; inset: 0; margin: auto; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-color: rgba(255,255,255,.45) rgba(255,255,255,.45) #fff #fff; animation: ux-spin .7s linear infinite; }
+@keyframes ux-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ux-busy::after { animation-duration: 2s; } }

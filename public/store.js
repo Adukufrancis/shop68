@@ -96,6 +96,7 @@ function render() {
   $$('[data-cart-count]').forEach((s) => { s.textContent = n; s.dataset.n = n; });
   $$('[data-cart-total]').forEach((s) => { s.textContent = naira(subtotal()); });
   const bar = $('[data-cart-bar]'); if (bar) bar.hidden = !n;
+  document.body.classList.toggle('has-cart-bar', Boolean(n));
   // Cards: "Add" turns into − 2 + once it's in the cart.
   $$('[data-buy]').forEach((box) => {
     const q = (cart.find((l) => l.id === Number(box.dataset.buy)) || {}).qty || 0;
@@ -307,4 +308,30 @@ document.querySelectorAll('[data-checkout-form], [data-once-form]').forEach((f) 
     reset(); cart = []; save(cart); render();
     const close = document.querySelector('[data-cart-close]'); if (close) close.focus();
   });
+})();
+
+// Where did this customer come from? Read once per visit from the link (utm_source, or the ad click ids) or the page
+// that sent them here, keep it for the visit, and send it with the order or booking so the owner sees what works.
+(() => {
+  const slug = location.pathname.split('/')[1] || '', key = `src:${slug}`;
+  const name = (s) => {
+    s = String(s || '').toLowerCase();
+    const known = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['fb', 'Facebook'], ['whatsapp', 'WhatsApp'], ['wa.me', 'WhatsApp'], ['tiktok', 'TikTok'], ['twitter', 'X'], ['t.co', 'X'], ['x.com', 'X'], ['google', 'Google'], ['snapchat', 'Snapchat'], ['youtube', 'YouTube'], ['telegram', 'Telegram'], ['linkedin', 'LinkedIn']];
+    // Short tags people use in links: ig, fb, tt, wa, x (alone or at the start, like ig_story).
+    const short = { ig: 'Instagram', insta: 'Instagram', fb: 'Facebook', tt: 'TikTok', wa: 'WhatsApp', x: 'X', yt: 'YouTube', snap: 'Snapchat', tg: 'Telegram' };
+    const first = s.split(/[^a-z0-9]+/)[0];
+    if (short[first]) return short[first];
+    const hit = known.find(([k]) => s.includes(k));
+    return hit ? hit[1] : s.replace(/[^a-z0-9 ._-]/g, '').slice(0, 40);
+  };
+  try {
+    if (!sessionStorage.getItem(key)) {
+      const q = new URLSearchParams(location.search);
+      let src = q.get('utm_source') || q.get('src') || (q.get('fbclid') ? 'facebook' : q.get('gclid') ? 'google' : q.get('ttclid') ? 'tiktok' : '');
+      if (!src && document.referrer) { const r = new URL(document.referrer); if (r.host !== location.host) src = r.hostname.replace(/^www\./, ''); }
+      sessionStorage.setItem(key, src ? name(src) : 'Direct');
+    }
+    const src = sessionStorage.getItem(key);
+    document.querySelectorAll('[data-src-form]').forEach((f) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = 'src'; i.value = src; f.appendChild(i); });
+  } catch { /* private mode: fine without it */ }
 })();

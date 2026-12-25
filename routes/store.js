@@ -54,6 +54,9 @@ export function salesRules(db, { onNew = () => {} } = {}) {
   return { cancelOrder, sweep, markPaid, onNew };
 }
 
+/** Where an order came from, as the store page worked it out: plain words only, at most 40 characters. */
+const source = (v) => String(v || '').replace(/[^A-Za-z0-9 ._-]/g, '').trim().slice(0, 40);
+
 export function mountStore(app, { db, h, secret, now, host, pay, sales, limit }) {
   // Each checkout and booking page carries a one-time token ("once"). A second submit with the same token,
   // from a double tap or a network retry, gets the first order instead of making another.
@@ -179,9 +182,9 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
       const lines = rows.map((r) => ({ item_id: r.id, name: r.name, price_kobo: r.price_kobo, qty: want.get(r.id) }));
       for (const l of lines) await t.q('UPDATE items SET stock = stock - $2 WHERE id = $1 AND stock IS NOT NULL', [l.item_id, l.qty]);
       const sub = lines.reduce((n, l) => n + l.price_kobo * l.qty, 0), fee = L.deliveryFee(b, area, sub);
-      return t.one(`INSERT INTO orders (business_id, items, subtotal_kobo, delivery_kobo, total_kobo, area_name, address, deliver_on, customer_name, customer_phone, customer_email, note, code, status, pay_method)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
-      [b.id, JSON.stringify(lines), sub, fee, sub + fee, area?.name || '', area ? L.clip(v.address, 160) : '', day, name, ph, L.emailOk(v.email) ? v.email.trim() : '', L.clip(v.note, 200), code, method === 'online' ? 'awaiting_payment' : 'new', method]);
+      return t.one(`INSERT INTO orders (business_id, items, subtotal_kobo, delivery_kobo, total_kobo, area_name, address, deliver_on, customer_name, customer_phone, customer_email, note, code, status, pay_method, source)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+      [b.id, JSON.stringify(lines), sub, fee, sub + fee, area?.name || '', area ? L.clip(v.address, 160) : '', day, name, ph, L.emailOk(v.email) ? v.email.trim() : '', L.clip(v.note, 200), code, method === 'online' ? 'awaiting_payment' : 'new', method, source(v.src)]);
     }));
     if (!made) return fail('Something went wrong. Please try again.');
     if (made.error) return fail(made.error);
@@ -294,9 +297,9 @@ export function mountStore(app, { db, h, secret, now, host, pay, sales, limit })
       if (!service) return null;
       if (!(await slotsFor(biz, service, day, t)).includes(start)) return { taken: true };
       const deposit = depositOf(biz, service);
-      return t.one(`INSERT INTO bookings (business_id, service_id, service_name, price_kobo, deposit_kobo, starts_at, ends_at, customer_name, customer_phone, customer_email, note, code, status)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-      [b.id, service.id, service.name, service.price_kobo, deposit, L.at(day, start), L.at(day, start + service.minutes), name, ph, L.emailOk(v.email) ? v.email.trim() : '', L.clip(v.note, 200), code, deposit ? 'awaiting_payment' : 'new']);
+      return t.one(`INSERT INTO bookings (business_id, service_id, service_name, price_kobo, deposit_kobo, starts_at, ends_at, customer_name, customer_phone, customer_email, note, code, status, source)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+      [b.id, service.id, service.name, service.price_kobo, deposit, L.at(day, start), L.at(day, start + service.minutes), name, ph, L.emailOk(v.email) ? v.email.trim() : '', L.clip(v.note, 200), code, deposit ? 'awaiting_payment' : 'new', source(v.src)]);
     }));
     if (!made) return res.redirect(`/${b.slug}`);
     if (made.taken) return fail('Someone just took that time. Please choose another.');

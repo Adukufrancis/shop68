@@ -1,34 +1,36 @@
-# Shop68 logo
+# Shop68 brand
 
-**Idea:** the wordmark "shop68", where the s is the Exchange: two identical halves, one turned to face the other,
-meeting at a single seam. The navy half is the platform, the orange half is the business. "shop" is heavy, "68" is
-light, like a model number. The 68 comes from 68 Resource Limited.
+**Mark:** a shopping bag cut by an orange sweep, the motion of an order going out.
+**Wordmark:** "Shop" in white (or black on light backgrounds) with "68" in orange.
+**Tagline:** SHOP SMARTER. LIVE BETTER.
 
-Type: Schibsted Grotesk ExtraBold ("hop") and Regular ("68"), drawn as outlines. The s is drawn on a grid, not typed.
+These files are traced from the chosen concept sheet (the orange, black and white set), so the shapes, lettering and
+orange blend match it exactly. They are clean vectors: sharp at any size, no blur or background from the sheet.
 
 ## Files
 | File | Use |
 |---|---|
-| `shop68-horizontal.svg` | Main logo on light backgrounds |
-| `shop68-horizontal-reversed.svg` | On navy or other dark backgrounds |
-| `shop68-horizontal-black.svg` / `-white` | One colour: black, or white on black |
-| `shop68-stacked.svg` | Square-ish spaces (flyers, profile banners) |
-| `shop68-symbol.svg` / `-reversed` / `-black` / `-small` | The Exchange s on its own |
+| `shop68-logo.svg` / `.png` | Primary logo: white Shop, orange 68, tagline, on a black panel |
+| `shop68-logo-light.svg` / `.png` | Full logo with tagline for **dark** backgrounds (white lettering) |
+| `shop68-logo-dark.svg` / `.png` | Full logo with tagline for **light** backgrounds (black lettering) |
+| `shop68-wordmark-light.svg` / `-dark` | Bag + Shop68 without the tagline, for small spaces (site header, dashboard) |
+| `shop68-icon.svg` / `.png` | The bag symbol on a black tile: favicon, profile pictures |
+| `shop68-symbol-light.svg` / `-dark` | The bag symbol alone, transparent |
+| `shop68-monogram.svg` / `.png` | S68 on an orange tile |
+| `shop68-monogram-mark.svg` | S68 alone (black S, orange 68) for light backgrounds |
 | `shop68-app-icon.svg`, `shop68-maskable.svg` | Phone home screen / app icons |
 | `favicon.ico`, `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png` | Browser tab and home screen |
 | `og.png` | Link preview picture (WhatsApp, X, Facebook) |
 
+Below about 90px tall, use the wordmark files and set the tagline as text (the site does this) so it stays readable.
+
 ## Colours
-| | HEX |
-|---|---|
-| Midnight (navy) | `#0F1B33` |
-| Ember (orange) | `#E2571A` |
-| Warm white | `#F6F3EC` |
-| Black / White | `#000000` / `#FFFFFF` |
+| | HEX | Use |
+|---|---|---|
+| Shop68 Orange | `#FF6A00` | Buttons and accents on the site (with black text) |
+| Logo orange blend | `#FEAC15` → `#FD3203` | The sweep and the 68 only (as on the sheet) |
+| Orange for text | `#C24A00` | Small orange text on white (meets contrast) |
+| Black | `#101010` | Lettering on light backgrounds, dark surfaces |
+| White | `#FFFFFF` | Lettering on dark backgrounds |
 
-On dark backgrounds "shop" turns white; the orange half of the s and the 68 stay Ember.
-
-## Rules
-- **Clear space:** at least the height of the s on every side.
-- **Smallest size:** horizontal logo 96 px wide; below that, use the symbol or app icon (works down to 16 px).
-- **Don't** stretch it, change its colours, swap the halves of the s, add shadows, gradients or outlines, rotate it, or put it on busy photos.
+No glows or shadows on the logo. Blue and purple from the concept sheet are not part of the brand.

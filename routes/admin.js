@@ -61,7 +61,9 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
     const recentRows = recent.map((r) => (b.mode === 'bookings'
       ? { href: '/admin/sales', name: r.customer_name, what: `${r.service_name}, ${L.dayLabel(L.lagos(r.starts_at).date)} ${L.clock(L.lagos(r.starts_at).minutes)}`, kobo: r.price_kobo, status: r.status }
       : { href: `/admin/sales/${r.id}`, name: r.customer_name, what: r.items.map((i) => `${i.qty} × ${i.name}`).join(', '), kobo: r.total_kobo, status: r.status }));
-    res.send(A.home(ctx(req, { stats: { sales: tot.sales, count: tot.count, paid: tot.paid, customers: cust.n }, days, todo, recent: recentRows, next: nextRows, steps })));
+    const srcTable = b.mode === 'bookings' ? 'bookings' : 'orders';
+    const sources = await db.q(`SELECT source, COUNT(*)::int AS n FROM ${srcTable} WHERE business_id = $1 AND source <> '' AND status NOT IN ('awaiting_payment','cancelled') AND created_at >= $2 GROUP BY source ORDER BY n DESC, source LIMIT 6`, [b.id, new Date(+now() - 30 * 86400000)]);
+    res.send(A.home(ctx(req, { stats: { sales: tot.sales, count: tot.count, paid: tot.paid, customers: cust.n }, days, todo, recent: recentRows, next: nextRows, sources, steps })));
   }));
 
   // ---------------------------------------------------------------- orders and bookings
@@ -188,7 +190,7 @@ export function mountAdmin(app, { db, h, mustOwn, secret, now, host, sales }) {
   }));
 
   // Photos arrive already made smaller by the browser (public/admin.js), as the raw image.
-  app.post('/admin/photo', mustOwn, express.raw({ type: 'image/*', limit: '2mb' }), h(async (req, res) => {
+  app.post('/admin/photo', mustOwn, express.raw({ type: 'image/*', limit: '4mb' }), h(async (req, res) => {
     const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), mime = L.imageType(buf), q = req.query, b = req.biz;
     if (!mime) return res.status(400).json({ error: 'Send a JPEG, PNG or WebP photo.' });
     if ((q.item && !/^\d{1,9}$/.test(q.item)) || (q.service && !/^\d{1,9}$/.test(q.service))) return res.status(404).json({ error: 'Not found.' });

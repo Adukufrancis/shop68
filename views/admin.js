@@ -46,18 +46,20 @@ export function shell({ owner, biz, active, title, body, msg, err, actions = '',
     bodyClass: 'admin',
     body: `<div class="frame">
 <aside class="side" id="side">
-  <a class="logo" href="/admin" aria-label="Shop68"><img src="/static/brand/shop68-horizontal-reversed.svg?v=2" alt="Shop68" width="114" height="30"></a>
+  <a class="logo" href="/admin" aria-label="Shop68"><img src="/static/brand/shop68-wordmark-light.svg?v=4" alt="Shop68" width="111" height="32"></a>
   <div class="biz"><b>${esc(biz.name)}</b><span>${esc(owner.name)}</span></div>
   <nav>${nav.map(([ic, href, label]) => `<a href="${href}" class="${active === href ? 'on' : ''}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>
+  <button type="button" class="theme-sw" data-theme-sw aria-pressed="false"><span class="knob" aria-hidden="true"></span><span>Dark mode</span></button>
   <form method="post" action="/logout" class="out"><button class="logout">${icon('out', 'ic sm')} Log out</button></form>
 </aside>
 <div class="main">
   <header class="bar">
     <button class="menu-btn" aria-controls="side" aria-expanded="false" data-menu>Menu</button>
     <a class="live" href="/${biz.slug}" target="_blank" rel="noopener">${esc(link.replace(/^https?:\/\//, ''))} ${icon('ext', 'ic sm')}</a>
-    <a class="btn ghost sm" href="https://wa.me/?text=${encodeURIComponent(`${biz.name}: ${link}`)}">${icon('wa', 'ic sm')} Share</a>
+    <button type="button" class="copy-btn" data-copy-text="${esc(link)}">Copy link</button>
+    <a class="btn ghost sm" href="https://wa.me/?text=${encodeURIComponent(`${biz.name}: ${link}?utm_source=whatsapp`)}">${icon('wa', 'ic sm')} Share</a>
   </header>
-  <main class="content${wide ? ' wide' : ''}">
+  <main id="main" tabindex="-1" class="content${wide ? ' wide' : ''}">
     <div class="head"><h1>${esc(title)}</h1><div class="acts">${actions}</div></div>
     ${banner}${flash(msg)}${flash(err, 'err')}
     ${body}
@@ -75,7 +77,7 @@ ${days.map((d, i) => { const h = Math.round((d.kobo / max) * (H - 8)); return `<
 </svg></figure>`;
 }
 
-export function home({ owner, biz, host, stats, days, todo, recent, next = [], steps, msg, err }) {
+export function home({ owner, biz, host, stats, days, todo, recent, next = [], sources = [], steps, msg, err }) {
   const w = modeWords(biz.mode);
   const left = steps.filter((s) => !s.done);
   return shell({
@@ -93,6 +95,7 @@ export function home({ owner, biz, host, stats, days, todo, recent, next = [], s
   <div><span>Customers</span><b>${stats.customers.toLocaleString('en-NG')}</b></div>
 </div>
 <h2 class="sub">Last 14 days</h2>${days.some((d) => d.kobo) ? `${chart(days)}<p class="muted small">Counts ${w.sales.toLowerCase()} that are paid or done.</p>` : `<p class="muted">Your daily sales will show here once ${w.sales.toLowerCase()} are paid or done.</p>`}</section>
+<section class="card"><h2>Where your ${w.sales.toLowerCase()} come from</h2>${sources.length ? `<ul class="srcs">${sources.map((r) => `<li><span>${esc(r.source)}</span><span class="srcbar" style="--w:${Math.max(6, Math.round((100 * r.n) / sources[0].n))}%"></span><b>${r.n}</b></li>`).join('')}</ul><p class="muted small">Last 30 days. Share links with <code>?utm_source=instagram</code> (or tiktok, facebook…) on the end to see which ones bring sales. The Share button above does this for WhatsApp.</p>` : `<p class="muted">Once customers order, you'll see here whether they came from WhatsApp, Instagram, TikTok or elsewhere. Tip: share your link with <code>?utm_source=instagram</code> on the end.</p>`}</section>
 <section class="card"><h2>Latest ${w.sales.toLowerCase()}</h2>${recent.length ? `<ul class="recent">${recent.map((r) => `<li><a href="${r.href}"><b>${esc(r.name)}</b><span>${esc(r.what)}</span></a><span class="r">${naira(r.kobo)}${statusPill(r.status)}</span></li>`).join('')}</ul>` : `<p class="muted">No ${w.sales.toLowerCase()} yet. Share your link on WhatsApp to get the first one.</p>`}</section>`,
   });
 }
@@ -128,7 +131,7 @@ export function orderPage({ owner, biz, host, o, msg, err }) {
 <tr class="sum total"><td></td><td>Total</td><td class="num">${naira(o.total_kobo)}</td></tr></table>
 <div class="row-acts">${statusForms(`/admin/sales/${o.id}`, o)}</div></section>
 <div>
-<section class="card"><h2>Status</h2><p>${statusPill(o.status)} ${payPill(o.payment)}</p><p class="muted">${METHOD[o.pay_method]}${o.pay_ref ? ` · ref ${esc(o.pay_ref)}` : ''}</p>
+<section class="card"><h2>Status</h2><p>${statusPill(o.status)} ${payPill(o.payment)}</p><p class="muted">${METHOD[o.pay_method]}${o.pay_ref ? ` · ref ${esc(o.pay_ref)}` : ''}</p>${o.source ? `<p class="muted small">Came from: <b>${esc(o.source)}</b></p>` : ''}
 ${o.payment === 'claimed' ? '<p class="note">The customer says they have sent the transfer. Check your bank app, then mark it paid.</p>' : ''}
 ${canMarkPaid ? `<form method="post" action="/admin/sales/${o.id}/paid"><button class="btn ${o.payment === 'claimed' ? '' : 'ghost'}">Mark as paid</button></form>` : ''}</section>
 <section class="card"><h2>Customer</h2><p><b>${esc(o.customer_name)}</b><br>${esc(phoneShown(o.customer_phone))}${o.customer_email ? `<br>${esc(o.customer_email)}` : ''}</p>

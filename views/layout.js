@@ -1,6 +1,6 @@
 import { esc } from '../lib.js';
 
-export const V = '45'; // bump to refresh cached CSS/JS
+export const V = '50'; // bump to refresh cached CSS/JS
 
 // Absolute address for link previews (WhatsApp, Facebook and X need a full URL).
 const abs = (p) => (process.env.PUBLIC_URL || '').replace(/\/$/, '') + p;
@@ -9,12 +9,12 @@ const abs = (p) => (process.env.PUBLIC_URL || '').replace(/\/$/, '') + p;
 function icons(icon) {
   if (icon) return `<link rel="icon" href="${esc(icon)}"><link rel="apple-touch-icon" href="${esc(icon)}">`;
   return `<link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="icon" href="/static/brand/favicon.svg?v=2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png?v=2">
-<link rel="manifest" href="/static/brand/site.webmanifest?v=2">`;
+<link rel="icon" href="/static/brand/favicon.svg?v=4" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png?v=4">
+<link rel="manifest" href="/static/brand/site.webmanifest?v=4">`;
 }
 
-export function page({ title, body, css = [], js = [], head = '', desc = '', bodyClass = '', icon = '', image = '/static/brand/og.png?v=2', theme = '#0f1b33' }) {
+export function page({ title, body, css = [], js = [], head = '', desc = '', bodyClass = '', icon = '', image = '/static/brand/og.png?v=4', theme = '#121212' }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -30,14 +30,17 @@ ${desc ? `<meta property="og:description" content="${esc(desc)}">` : ''}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/fonts.css?v=${V}">
 <link rel="stylesheet" href="/static/motion.css?v=${V}">
+<link rel="stylesheet" href="/static/ux.css?v=${V}">
+<script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('dash-theme');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
 <script>/* Going back (swipe-back or the back button): the phone already animates it, so skip our page animation to avoid a double jump. */
 addEventListener('pagereveal',function(e){if(!e.viewTransition)return;var t=window.navigation&&navigation.activation&&navigation.activation.navigationType,n=performance.getEntriesByType('navigation')[0];if(t==='traverse'||(!t&&n&&n.type==='back_forward'))e.viewTransition.skipTransition();});
 addEventListener('pageswap',function(e){if(e.viewTransition&&e.activation&&e.activation.navigationType==='traverse')e.viewTransition.skipTransition();});</script>
 ${css.map((c) => `<link rel="stylesheet" href="/static/${c}.css?v=${V}">`).join('\n')}
 ${head}
 </head>
-<body${bodyClass ? ` class="${bodyClass}"` : ''}>
+<body${bodyClass ? ` class="${bodyClass}"` : ''}><a class="skip" href="#main">Skip to content</a>
 ${body}
+<script src="/static/ux.js?v=${V}" defer></script>
 ${js.map((j) => `<script src="/static/${j}.js?v=${V}" defer></script>`).join('\n')}
 </body>
 </html>`;

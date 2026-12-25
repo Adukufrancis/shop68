@@ -11,13 +11,15 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 
 const demoBar = (biz) => (biz.demo ? `<div class="demo-bar"><span><b>Demo store.</b> Browse, fill a cart and try ${biz.mode === 'bookings' ? 'booking' : 'checkout'}. Nothing is really ordered.</span><a class="btn accent sm" href="/signup">Start your own free</a></div>` : '');
 
-function storePage({ biz, title, body, preview = false, desc = '', embed = false }) {
+function storePage({ biz, title, body, preview = false, desc = '', embed = false, chat = true }) {
   if (biz.demo && !embed) body = demoBar(biz) + body;
+  // A floating WhatsApp button on store pages, so customers can always ask a question.
+  if (biz.whatsapp && chat && !embed && !preview) body += `<a class="wa-float" href="https://wa.me/${biz.whatsapp}?text=${encodeURIComponent(`Hello ${biz.name}, `)}" aria-label="Chat with ${esc(biz.name)} on WhatsApp">${icon('wa', 'ic')}<span>Chat</span></a>`;
   return page({
     title, desc, css: ['store'], js: ['store', ...(preview ? ['preview'] : [])],
     head: `<style id="theme">${themeCss(biz)}</style>`,
-    icon: biz.logo_id ? `/p/${biz.logo_id}` : '', image: biz.cover_id ? `/p/${biz.cover_id}` : '/static/brand/og.png?v=2', theme: palette(biz).bg,
-    bodyClass: `store hero-${biz.hero}`,
+    icon: biz.logo_id ? `/p/${biz.logo_id}` : '', image: biz.cover_id ? `/p/${biz.cover_id}` : '/static/brand/og.png?v=4', theme: palette(biz).bg,
+    bodyClass: `store hero-${biz.hero}${embed ? ' embed' : ''}`,
     body,
   });
 }
@@ -159,7 +161,7 @@ function footer(biz, { now = new Date(), methods = [] } = {}) {
 <footer class="sf"><div class="w sf-in">
   <div><b class="sf-name">${esc(biz.name)}</b>${pw ? `<small>${esc(pw)}</small>` : ''}</div>
   <nav><a href="/${biz.slug}#${biz.mode === 'bookings' ? 'book' : 'shop'}">${biz.mode === 'bookings' ? 'Services' : biz.mode === 'food' ? 'Menu' : 'Shop'}</a>${biz.mode === 'bookings' ? '' : `<a href="/${biz.slug}#delivery">Delivery</a>`}<a href="/${biz.slug}#about">About</a></nav>
-  <div class="sf-end"><span>© ${new Date(now).getFullYear()} ${esc(biz.name)}</span>${isBusiness(biz) ? '' : `<a href="${esc(process.env.PUBLIC_URL || '/')}" class="made"><img src="/static/brand/shop68-symbol${palette(biz).dark ? '-reversed' : ''}.svg" alt="" width="15" height="18">Made with Shop68</a>`}</div>
+  <div class="sf-end"><span>© ${new Date(now).getFullYear()} ${esc(biz.name)}</span>${isBusiness(biz) ? '' : `<a href="${esc(process.env.PUBLIC_URL || '/')}" class="made"><img src="/static/brand/shop68-symbol-${palette(biz).dark ? 'light' : 'dark'}.svg?v=4" alt="" width="18" height="18">Made with Shop68</a>`}</div>
 </div></footer>`;
 }
 
@@ -205,7 +207,7 @@ ${railOn(biz, items) ? clothingRail(biz, items) : ''}<section class="sec" id="sh
 ${deliverySec(biz, areas)}`;
   return storePage({
     biz, preview, embed, title: biz.name, desc: biz.tagline,
-    body: `${header(biz, { search: biz.mode !== 'bookings' && items.length > 3 })}<main>${hero(biz, { status, chips })}${trust(biz, areas, methods, status)}${main}</main>${footer(biz, { now, methods })}${biz.mode === 'bookings' ? '' : cartDrawer(biz, items) + cartBar()}`,
+    body: `${header(biz, { search: biz.mode !== 'bookings' && items.length > 3 })}<main id="main" tabindex="-1">${hero(biz, { status, chips })}${trust(biz, areas, methods, status)}${main}</main>${footer(biz, { now, methods })}${biz.mode === 'bookings' ? '' : cartDrawer(biz, items) + cartBar()}`,
   });
 }
 
@@ -213,7 +215,7 @@ export function itemPage({ biz, item, items, more, areas = [], methods = [] }) {
   const out = item.stock === 0;
   return storePage({
     biz, title: `${item.name} · ${biz.name}`, desc: item.description,
-    body: `${header(biz)}<main class="w item">
+    body: `${header(biz)}<main id="main" tabindex="-1" class="w item">
   <p class="crumb"><a href="/${biz.slug}#shop">← ${biz.mode === 'food' ? 'Menu' : 'Shop'}</a></p>
   <div class="item-grid">
     <div class="gallery">${item.photos.length > 1 ? `<div data-slider class="stage">${slides(item)}</div><div class="thumbs">${item.photos.map((p, i) => `<button type="button" data-slide-to="${i}" aria-label="Show photo ${i + 1} of ${item.photos.length}" class="${i ? '' : 'on'}"><img src="/p/${p}" alt=""></button>`).join('')}</div>`
@@ -241,11 +243,11 @@ export function checkout({ biz, areas, methods, days, today, error, v = {} }) {
   const label = { delivery: biz.mode === 'food' || biz.mode === 'products' ? 'Pay on delivery' : 'Pay at the shop', transfer: 'Bank transfer', online: 'Card, transfer or USSD (Paystack)' };
   const help = { delivery: 'Cash or transfer when your order arrives.', transfer: `Transfer to ${esc(biz.bank_name)} after you order. The account details show on the next page.`, online: 'Pay securely now on Paystack.' };
   return storePage({
-    biz, title: `Checkout · ${biz.name}`,
-    body: `${header(biz)}<main class="w checkout">
+    biz, chat: false, title: `Checkout · ${biz.name}`,
+    body: `${header(biz)}<main id="main" tabindex="-1" class="w checkout">
 <h1>Checkout</h1>${flash(error, 'err')}
 <noscript><p class="flash err">Your browser needs JavaScript turned on to use the cart.</p></noscript>
-<form method="post" action="/${biz.slug}/checkout" class="co-grid" data-checkout-form data-free="${biz.free_delivery_kobo || 0}"><input type="hidden" name="once" value="${onceToken()}">
+<form method="post" action="/${biz.slug}/checkout" class="co-grid" data-checkout-form data-src-form data-free="${biz.free_delivery_kobo || 0}"><input type="hidden" name="once" value="${onceToken()}">
   <input type="hidden" name="cart" data-cart-field value="${esc(v.cart || '')}">
   <div class="co-main">
     <section><h2>Your details</h2><div class="fields">
@@ -292,14 +294,14 @@ export function slotPicker({ slots, minutes, selected = null, live = true }) {
 
 export function bookPage({ biz, service, days, day, slots, depositKobo, methods, error, v = {} }) {
   return storePage({
-    biz, title: `Book ${service.name} · ${biz.name}`,
-    body: `${header(biz)}<main class="w booking">
+    biz, chat: false, title: `Book ${service.name} · ${biz.name}`,
+    body: `${header(biz)}<main id="main" tabindex="-1" class="w booking">
   <p class="crumb"><a href="/${biz.slug}#book">← Services</a></p>
   <div class="bk-head">${service.photo_id ? `<img src="/p/${service.photo_id}" alt="">` : ''}<div><h1>${esc(service.name)}</h1><p class="muted">${duration(service.minutes)} · <span class="price">${naira(service.price_kobo)}</span></p></div></div>
   ${flash(error, 'err')}
   <h2>Choose a day</h2>
   <div class="days">${days.map((d) => `<a href="/${biz.slug}/book?s=${service.id}&d=${d.date}" class="${d.date === day ? 'on' : ''} ${d.open ? '' : 'shut'}" ${d.date === day ? 'aria-current="date"' : ''}><small>${dayLabel(d.date).split(',')[0]}</small><b>${new Date(d.date + 'T12:00:00Z').getUTCDate()}</b></a>`).join('')}</div>
-  <form method="post" action="/${biz.slug}/book" class="bk-form" data-once-form><input type="hidden" name="once" value="${onceToken()}">
+  <form method="post" action="/${biz.slug}/book" class="bk-form" data-once-form data-src-form><input type="hidden" name="once" value="${onceToken()}">
     <input type="hidden" name="s" value="${service.id}"><input type="hidden" name="d" value="${day}">
     <h2>Time on ${dayLabel(day)}</h2>
     <p class="muted small slot-why">${esc(service.name)} takes ${duration(service.minutes)}. Only times that are free for the whole ${duration(service.minutes)} and finish by closing are shown; full or past times are left out.</p>
@@ -327,9 +329,9 @@ export function receipt({ biz, kind, x, lines, wa, error }) {
   const transfer = isOrder && x.pay_method === 'transfer' && x.payment !== 'paid' && x.status !== 'cancelled';
   return storePage({
     biz, title: `${title} · ${biz.name}`,
-    body: `${header(biz)}<main class="w receipt">
+    body: `${header(biz)}<main id="main" tabindex="-1" class="w receipt">
   <h1>${title}</h1>${flash(error, 'err')}
-  <p class="code">${isOrder ? 'Order' : 'Booking'} code <b>${x.code}</b></p>
+  <p class="code">${isOrder ? 'Order' : 'Booking'} code <b>${x.code}</b> <button type="button" class="copy-btn" data-copy-text="${x.code}">Copy</button></p>
   <ul class="rlines">${lines.map((l) => `<li>${l}</li>`).join('')}</ul>
   ${transfer ? `<section class="bank"><h2>Transfer ${naira(x.total_kobo)} to</h2>
     <dl><dt>Bank</dt><dd>${esc(biz.bank_name)}</dd><dt>Account name</dt><dd>${esc(biz.bank_account_name)}</dd><dt>Account number</dt><dd><b data-copy>${esc(biz.bank_account_no)}</b> <button type="button" class="btn line sm" data-copy-btn>Copy</button></dd></dl>
@@ -343,11 +345,11 @@ export function receipt({ biz, kind, x, lines, wa, error }) {
   });
 }
 
-export const closed = (biz) => storePage({ biz, title: biz.name, body: `<main class="w receipt"><h1>${esc(biz.name)}</h1><p>This store is closed for now. Please check back later.</p></main>` });
+export const closed = (biz) => storePage({ biz, title: biz.name, body: `<main id="main" tabindex="-1" class="w receipt"><h1>${esc(biz.name)}</h1><p>This store is closed for now. Please check back later.</p></main>` });
 
 /** What a customer would see after ordering, in an example store, where nothing is saved. */
 const PAY_WORDS = { online: 'Card, transfer or USSD on Paystack', transfer: 'Bank transfer', delivery: 'Pay on delivery' };
-export const demoDone = ({ biz, kind, summary }) => storePage({ biz, title: `Demo ${kind} · ${biz.name}`, body: `${header(biz)}<main class="w receipt demo-done">
+export const demoDone = ({ biz, kind, summary }) => storePage({ biz, title: `Demo ${kind} · ${biz.name}`, body: `${header(biz)}<main id="main" tabindex="-1" class="w receipt demo-done">
   <p class="big-tick" aria-hidden="true">✓</p>
   <h1>That's how easy it is.</h1>
   <p class="lead-l">This is a demo, so nothing was saved and no one was charged. In a real store, this ${kind} would now be in the owner's dashboard, with an email alert${kind === 'order' ? ' and the customer\'s receipt' : ' and the time held'}.</p>

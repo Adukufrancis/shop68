@@ -42,24 +42,41 @@ document.addEventListener('click', async (e) => {
   el.dataset.asked = '1'; btn.click(); delete el.dataset.asked;
 });
 
-// Photo upload: make it smaller on the phone (max 1400px JPEG) so it is quick on mobile data.
+// Photo upload: make it smaller on the phone (max 1400px) so it is quick on mobile data, with a progress bar.
+// Photos with a see-through background (cut-outs) stay see-through: WebP (or PNG); everything else becomes JPEG.
 document.addEventListener('change', async (e) => {
   const input = e.target.closest('input[data-upload]');
   if (!input || !input.files[0]) return;
   const label = input.closest('label'), text = label.firstChild, was = text.textContent;
-  text.textContent = 'Uploading…';
+  const bar = document.createElement('span'); bar.className = 'upbar'; bar.innerHTML = '<i></i>'; label.appendChild(bar);
+  const fill = bar.firstChild;
+  text.textContent = 'Preparing…';
   try {
     const img = await createImageBitmap(input.files[0]);
     const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
     const c = document.createElement('canvas');
     c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
-    const res = await fetch(input.dataset.upload, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed.');
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+    let clear = false;
+    if (/png|webp|gif/.test(input.files[0].type)) {
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 3; i < d.length; i += 4 * 7) if (d[i] < 250) { clear = true; break; }
+    }
+    const make = (type, q) => new Promise((r) => c.toBlob(r, type, q));
+    let blob = clear ? await make('image/webp', 0.86) : await make('image/jpeg', 0.82);
+    if (clear && (!blob || blob.type !== 'image/webp')) blob = await make('image/png');   // older Safari can't make WebP
+    await new Promise((ok, fail) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', input.dataset.upload); x.setRequestHeader('Content-Type', blob.type);
+      x.upload.onprogress = (ev) => { if (ev.lengthComputable) { const p = Math.round((100 * ev.loaded) / ev.total); fill.style.width = `${p}%`; text.textContent = `Uploading ${p}%`; } };
+      x.onload = () => (x.status < 300 ? ok() : fail(new Error((() => { try { return JSON.parse(x.responseText).error; } catch { return ''; } })() || 'Upload failed.')));
+      x.onerror = () => fail(new Error('The upload stopped. Check your connection and try again.'));
+      x.send(blob);
+    });
+    fill.style.width = '100%'; text.textContent = 'Done';
     location.reload();
   } catch (err) {
-    text.textContent = was;
+    text.textContent = was; bar.remove();
     alert(err.message || 'That photo could not be used. Try another one.');
   }
 });
@@ -94,3 +111,12 @@ document.addEventListener('input', (e) => {
   const pos = Math.max(0, i.value.length - fromEnd);
   try { i.setSelectionRange(pos, pos); } catch { /* some inputs can't */ }
 });
+
+// Dark mode: follows the device until the owner picks; the choice is remembered on this device.
+(() => {
+  const sw = document.querySelector('[data-theme-sw]'), root = document.documentElement;
+  if (!sw) return;
+  const paint = () => sw.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+  sw.addEventListener('click', () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('dash-theme', root.dataset.theme); } catch { /* fine */ } paint(); });
+  paint();
+})();
